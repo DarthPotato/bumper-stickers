@@ -39,12 +39,18 @@ character, F1 to F24, or a key code like `0xDC`.
 
 ## Install
 
-Needs **ViceHook 0.12 or newer** in your layer's mods folder ([releases](https://github.com/0x000NULL/vicehook/releases)).
+You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
+have ViceHook. Close the game first.
 
-- **With ViceHook's installer:** `install.bat -Mod path\to\bumper-stickers-0.1.0.zip`. `install.bat -RemoveMod bumper-stickers`
-  takes it out again.
-- **By hand:** copy `asi\BumperStickers.asi` from the zip into the mods folder, next to `ViceHook.dll`.
-- **If you use VISE:** copy it into VISE's `plugins` folder (next to `vise_core.dll`) instead.
+**Easiest:** download [`bumper-stickers-0.1.0.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+`install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
+
+**By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
+
+- your launcher's `mods` folder, next to `ViceHook.dll`, or
+- if you use VISE: its `plugins` folder, next to `vise_core.dll`.
+
+**Remove:** delete `BumperStickers.asi`, or run `install.bat -RemoveMod bumper-stickers`.
 
 Your stickers are kept in `BumperStickers.txt` next to the plugin. The mod doesn't
 edit your save file; on a car you own, the game may save the sticker part itself, like any other part.
