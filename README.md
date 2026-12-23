@@ -10,12 +10,12 @@ car and choose what goes where. Everything it uses is already in the game; the m
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
 - Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
-**Version 0.1.0, a first test version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+**Version 0.1.1, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
 
-Press **`\`** (the key next to `]`) in your car, or next to the last one you drove, with the car standing still.
+Press **`\`** (the key next to `]`; on keyboards without a `\` key of its own, the key in its place, like `#` on a German one) in your car, or next to the last one you drove, with the car standing still.
 
 | Key | Does |
 | --- | --- |
@@ -42,7 +42,7 @@ character, F1 to F24, or a key code like `0xDC`.
 You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
 have ViceHook. Close the game first.
 
-**Easiest:** download [`bumper-stickers-0.1.0.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+**Easiest:** download [`bumper-stickers-0.1.1.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
 `install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
 
 **By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
@@ -66,6 +66,12 @@ edit your save file; on a car you own, the game may save the sticker part itself
 - Install it in one place only. If a second copy is running, it stays off and says so.
 - Seen working in the game on the Sultan, Banshee, Buffalo and Reclaimer, on VODKA and larp-more-better. The other cars use
   the same tables but haven't been tried, and neither has a controller.
+
+## Changes
+
+- **0.1.1:** two identical cars you own no longer share stickers. The menu key works on German, French and other keyboards. No crash when
+  mods are reloaded while it's getting ready. Your saved stickers are never written over when their file couldn't be read. Works in folders
+  with any letters in their name, and says so when a car can't be changed.
 
 ## How it works
 

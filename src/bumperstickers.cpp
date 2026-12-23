@@ -2,15 +2,23 @@
 #include "stickers.h"
 #include "natives.h"
 #include "carid.h"
+#include "files.h"
 #include <cstdarg>
 #include <cstdio>
 #include <string>
 namespace {
 constexpr DWORD BUILD = 1794606036; int keyOpen = VK_OEM_5; std::string keyName = "\\";   // the key next to ] (every F key belongs to a launcher or a mod menu)
-Tables tables; Applier applier(tables); volatile LONG found = 0; HMODULE self; std::string saveFile;
+Tables tables; Applier applier(tables); volatile LONG found = 0; volatile LONG stop = 0; HMODULE self;
+std::wstring saveFile() { return files::g_name + L".txt"; }
 void note(const char* f, ...) { char s[400]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); logLine(s); }
 DWORD WINAPI finder(LPVOID) {
-    tables.find(); int cars = 0; for (int i = 0; i < PART_N; i++) cars += tables.ready(i); int d = 0; for (auto x : tables.design) d += x != nullptr; note("BumperStickers: %d of %d tables in %lu ms: %d of %d bumper layouts, %d of %d stickers", tables.found, Tables::ALL, tables.ms, cars, PART_N, d, DESIGN_N); for (int i = 0; i < PART_N; i++) if (!tables.ready(i)) note("BumperStickers: missing model %08X part %08X: entry %d spots %d", PARTS[i].model, PARTS[i].part, tables.entry[i] != nullptr, tables.spots[i] != nullptr); InterlockedExchange(&found, 1); return 0; }
+    tables.find(stop); if (stop) FreeLibraryAndExitThread(self, 0); int cars = 0; for (int i = 0; i < PART_N; i++) cars += tables.ready(i); int d = 0; for (auto x : tables.design) d += x != nullptr; note("BumperStickers: %d of %d tables in %lu ms: %d of %d bumper layouts, %d of %d stickers", tables.found, Tables::ALL, tables.ms, cars, PART_N, d, DESIGN_N); for (int i = 0; i < PART_N; i++) if (!tables.ready(i)) note("BumperStickers: missing model %08X part %08X: entry %d spots %d", PARTS[i].model, PARTS[i].part, tables.entry[i] != nullptr, tables.spots[i] != nullptr); InterlockedExchange(&found, 1); FreeLibraryAndExitThread(self, 0); }
+// The search, on a thread of its own that keeps this plugin in memory until it's done.
+bool search() {
+    HMODULE m; if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&finder), &m)) return false;
+    const HANDLE t = CreateThread(nullptr, 0, finder, nullptr, 0, nullptr); if (!t) { FreeLibrary(m); return false; } CloseHandle(t); return true;
+}
+bool anyReady() { for (int i = 0; i < PART_N; i++) if (tables.ready(i)) return true; return false; }
 
 // ---- What each car wears. A car the player owns is known by the game's own id for it (carid.h), so nothing done to it matters. Any other
 // car is known by its model and its other parts (paint, wheels...), which are kept up to date while it's around.
@@ -21,37 +29,48 @@ int partIndex(unsigned model, unsigned part) { for (int i = 0; i < PART_N; i++) 
 std::vector<unsigned> looksOf(Vehicle v) { std::vector<unsigned> r = partsOf(v); r.erase(std::remove_if(r.begin(), r.end(), isBumper), r.end()); std::sort(r.begin(), r.end()); return r; }
 float alike(const std::vector<unsigned>& a, const std::vector<unsigned>& b) { if (a.empty() || b.empty()) return a.empty() && b.empty() ? 1.f : 0.f; size_t same = 0; for (unsigned x : a) same += std::binary_search(b.begin(), b.end(), x); return 2.f * same / (a.size() + b.size()); }
 unsigned carId(Vehicle v) { return carId(v, ENTITY::GET_ENTITY_MODEL(v)); }
+// Two cars the player owns are never the same one, however alike they are.
 int carOf(Vehicle v) {
     const unsigned model = ENTITY::GET_ENTITY_MODEL(v); if (std::none_of(cars.begin(), cars.end(), [&](const Car& c) { return c.model == model; })) return -1;
     const unsigned id = carId(v); if (id) for (int i = 0; i < (int)cars.size(); i++) if (cars[i].id == id) return cars[i].model == model ? i : -1;
     const auto looks = looksOf(v); int best = -1; float score = .9f;   // two random cars of a model were 60 to 75 % alike
-    for (int i = 0; i < (int)cars.size(); i++) if (cars[i].model == model) { const float a = alike(looks, cars[i].looks); if (a >= score && (a >= .98f || !id || !cars[i].id)) { score = a; best = i; } }
+    for (int i = 0; i < (int)cars.size(); i++) if (cars[i].model == model) { const float a = alike(looks, cars[i].looks); if (a >= score && (!id || !cars[i].id)) { score = a; best = i; } }
     return best;
 }
+bool loaded = false;   // false: the file is there but couldn't be read, so it isn't written over either
 void load() {
-    FILE* f = nullptr; if (fopen_s(&f, saveFile.c_str(), "r") || !f) return; static char line[32768];
+    WIN32_FILE_ATTRIBUTE_DATA a; const bool there = files::info(saveFile().c_str(), &a); FILE* f = files::open(saveFile().c_str(), L"r"); if (!f) { loaded = !there; if (there) note("BumperStickers: couldn't read the saved stickers"); return; }
+    std::vector<Car> read; static char line[32768];
     while (fgets(line, sizeof line, f)) { Car c; int at = 0, used = 0; if (sscanf_s(line, "car %x %x%n", &c.model, &c.part, &at) < 2) continue; const char* s = line + at; unsigned id; Pick p; int spot;
         while (sscanf_s(s, " s %d %x %f %f %f%n", &spot, &id, &p.size, &p.dx, &p.dy, &used) == 5) { s += used; p.design = -1; for (int d = 0; d < DESIGN_N; d++) if (DESIGNS[d].id == id) p.design = d; if (spot >= 0 && spot < MAX_SPOTS && std::isfinite(p.size) && std::isfinite(p.dx) && std::isfinite(p.dy)) c.pick[spot] = p; }
-        if (sscanf_s(s, " id %x%n", &c.id, &used) == 1) s += used; while (sscanf_s(s, " p %x%n", &id, &used) == 1) { s += used; c.looks.push_back(id); } std::sort(c.looks.begin(), c.looks.end()); c.key = ++lastKey; if (partIndex(c.model, c.part) >= 0) cars.push_back(c); }
-    fclose(f); note("BumperStickers: stickers for %d cars loaded", (int)cars.size());
+        if (sscanf_s(s, " id %x%n", &c.id, &used) == 1) s += used; while (sscanf_s(s, " p %x%n", &id, &used) == 1) { s += used; c.looks.push_back(id); } std::sort(c.looks.begin(), c.looks.end()); c.key = ++lastKey; if (partIndex(c.model, c.part) >= 0) read.push_back(c); }
+    loaded = !ferror(f); fclose(f); if (!loaded) { note("BumperStickers: couldn't read all of the saved stickers"); return; }
+    cars.insert(cars.end(), read.begin(), read.end()); note("BumperStickers: stickers for %d cars loaded", (int)read.size());
 }
 bool save() {
-    const std::string tmp = saveFile + ".new"; FILE* f = nullptr; if (fopen_s(&f, tmp.c_str(), "w") || !f) return false; fputs("# Bumper Stickers: one car a line\n", f);
+    if (!loaded) load(); if (!loaded) return false; const std::wstring tmp = saveFile() + L".new"; FILE* f = files::open(tmp.c_str(), L"w"); if (!f) return false; fputs("# Bumper Stickers: one car a line\n", f);
     for (auto& c : cars) { fprintf(f, "car %08X %08X", c.model, c.part); for (int i = 0; i < MAX_SPOTS; i++) if (c.pick[i].design >= 0) fprintf(f, " s %d %08X %.3f %.4f %.4f", i, DESIGNS[c.pick[i].design].id, c.pick[i].size, c.pick[i].dx, c.pick[i].dy); if (c.id) fprintf(f, " id %08X", c.id); for (unsigned p : c.looks) fprintf(f, " p %08X", p); fputc('\n', f); }
-    const bool ok = !ferror(f); return fclose(f) == 0 && ok && MoveFileExA(tmp.c_str(), saveFile.c_str(), MOVEFILE_REPLACE_EXISTING);
+    const bool ok = !ferror(f); return fclose(f) == 0 && ok && MoveFileExW(files::path(tmp.c_str()).c_str(), files::path(saveFile().c_str()).c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
 // ---- The settings file: which key opens the menu
-int keyFrom(const std::string& t) {   // one character, F1 to F24, or a key code like 0xDC; 0 when it's none of these
-    if (t.size() == 1) { const SHORT k = VkKeyScanA(t[0]); return k == -1 ? 0 : k & 0xFF; }
-    if (t.size() > 1 && (t[0] == 'F' || t[0] == 'f')) { const int n = atoi(t.c_str() + 1); return n >= 1 && n <= 24 ? VK_F1 + n - 1 : 0; }
-    if (t.size() > 2 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) { const long k = strtol(t.c_str(), nullptr, 16); return k > 6 && k < 255 ? (int)k : 0; }
+std::string nameOf(int vk) {   // what's printed on the key without Shift or AltGr, as UTF-8
+    const wchar_t w = (wchar_t)(MapVirtualKeyW(vk, MAPVK_VK_TO_CHAR) & 0xFFFF); char s[8]{}; return w > 32 && WideCharToMultiByte(CP_UTF8, 0, &w, 1, s, 7, nullptr, nullptr) > 0 ? s : "";
+}
+int keyFrom(const std::wstring& t, std::string& name) {   // one character, F1 to F24, or a key code like 0xDC; 0 when it's none of these
+    if (t.size() == 1) {
+        const SHORT k = VkKeyScanW(t[0]); int vk = k == -1 ? 0 : k & 0xFF; const bool plain = vk && !(k & 0x600);   // no AltGr
+        if (t[0] == L'\\' && !plain) vk = MapVirtualKeyW(0x2B, MAPVK_VSC_TO_VK);   // keyboards without a \ key of its own: the key in its place
+        else if (vk && !(k & 0xF00)) { name = nameOf(vk); if (name.empty()) name = "the menu key"; return vk; }
+        name = nameOf(vk); return name.empty() ? 0 : vk; }
+    if (t.size() > 1 && (t[0] == L'F' || t[0] == L'f')) { const int n = _wtoi(t.c_str() + 1); name = "F" + std::to_string(n); return n >= 1 && n <= 24 ? VK_F1 + n - 1 : 0; }
+    if (t.size() > 2 && t[0] == L'0' && (t[1] == L'x' || t[1] == L'X')) { const long k = wcstol(t.c_str(), nullptr, 16); if (k <= 6 || k >= 255) return 0; name = nameOf(k); if (name.empty()) { char s[8]; sprintf_s(s, "0x%02lX", k); name = s; } return (int)k; }
     return 0;
 }
 void settings() {
-    const std::string ini = saveFile.substr(0, saveFile.find_last_of('.')) + ".ini"; if (GetFileAttributesA(ini.c_str()) == INVALID_FILE_ATTRIBUTES) { FILE* f = nullptr; if (!fopen_s(&f, ini.c_str(), "w") && f) { fputs("; Bumper Stickers. The key that opens the menu: one character, F1 to F24, or a key code like 0xDC. Read when the game starts.\n[BumperStickers]\nkey=\\\n", f); fclose(f); } }
-    char t[32]; GetPrivateProfileStringA("BumperStickers", "key", "\\", t, sizeof t, ini.c_str()); int k = keyFrom(t); if (k) keyName = t; else { note("BumperStickers: key=%s isn't a key, using \\", t); k = keyFrom("\\"); }
-    if (k) keyOpen = k; note("BumperStickers: menu on %s (key code %02X)", keyName.c_str(), keyOpen);
+    const std::wstring ini = files::g_name + L".ini"; WIN32_FILE_ATTRIBUTE_DATA a; if (!files::info(ini.c_str(), &a)) if (FILE* f = files::open(ini.c_str(), L"w")) { fputs("; Bumper Stickers. The key that opens the menu: one character, F1 to F24, or a key code like 0xDC. Read when the game starts.\n[BumperStickers]\nkey=\\\n", f); fclose(f); }
+    const std::wstring t = files::iniText(ini.c_str(), L"BumperStickers", L"key", L"\\"); std::string name; int k = keyFrom(t, name); if (!k) { note("BumperStickers: key=%ls isn't a key, using \\", t.c_str()); k = keyFrom(L"\\", name); }
+    if (k) { keyOpen = k; keyName = name; } note("BumperStickers: menu on %s (key code %02X)", keyName.c_str(), keyOpen);
 }
 
 // ---- The menu
@@ -105,9 +124,12 @@ bool begin() {
 void end(bool keep) {
     open_ = false; const bool there = ENTITY::DOES_ENTITY_EXIST(m.v); bool any = false; for (auto& p : m.pick) any |= p.design >= 0;
     if (keep && there && !m.touched) { const int c = carOf(m.v); if (!m.wait) mark(m.v, true, m.part, c < 0 ? 0 : cars[c].key); } else if (keep && there) {
-        const int c = carOf(m.v); if (c >= 0) cars.erase(cars.begin() + c); int key = 0; if (any) { Car n; n.model = PARTS[m.part].model; n.part = PARTS[m.part].part; std::copy(m.pick, m.pick + MAX_SPOTS, n.pick); n.looks = looksOf(m.v); n.id = carId(m.v); n.key = key = ++lastKey; note("BumperStickers: car %08X saved, the game's id for it %08X", n.model, n.id); cars.push_back(n); } mark(m.v, true, m.part, key);
-        if (!any) { applier.release(); clearBumper(m.v); } else if (m.wait) applier.put(m.v, m.part, m.pick);
-        showNotification(save() ? any ? "Stickers saved." : "Stickers removed." : "Bumper Stickers: couldn't write the save file.");
+        bool put = true; if (!any) { applier.release(); clearBumper(m.v); } else if (m.wait) put = applier.put(m.v, m.part, m.pick);
+        if (!put) { note("BumperStickers: couldn't put the stickers on"); showNotification("Bumper Stickers: couldn't change this car. Try again in a few seconds."); mark(m.v, false, -1); }
+        else {
+            const int c = carOf(m.v); unsigned id = carId(m.v); if (c >= 0) { if (!id) id = cars[c].id; cars.erase(cars.begin() + c); } int key = 0; if (any) { Car n; n.model = PARTS[m.part].model; n.part = PARTS[m.part].part; std::copy(m.pick, m.pick + MAX_SPOTS, n.pick); n.looks = looksOf(m.v); n.id = id; n.key = key = ++lastKey; note("BumperStickers: car %08X saved, the game's id for it %08X", n.model, n.id); cars.push_back(n); } mark(m.v, true, m.part, key);
+            showNotification(save() ? any ? "Stickers saved." : "Stickers removed." : "Bumper Stickers: couldn't write the save file, so they stay on until you close the game.");
+        }
     } else if (there && m.touched) { if (m.partBefore >= 0) applier.put(m.v, m.partBefore, m.before); else { applier.release(); clearBumper(m.v); if (m.stock) addVehiclePart(m.v, m.stock); } }
     m.wait = false; m.change = GetTickCount(); CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE);
 }
@@ -181,21 +203,32 @@ void run() {
     while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification("Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
     // Two copies (one in mods, one in VISE's plugins) would write over each other: only the first one runs.
     if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification("Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
-    settings(); load(); WAIT(4000); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); while (!found) WAIT(500); showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0;
+    settings(); load(); WAIT(4000);
+    for (int tries = 1;; tries++) {   // right after loading the tables may not be there yet
+        InterlockedExchange(&found, 0); if (search()) while (!found) WAIT(500); if (anyReady()) break;
+        note("BumperStickers: no sticker tables found, try %d", tries); if (tries == 4) { showNotification("Bumper Stickers: couldn't find the game's stickers. Off until you restart the game."); for (;;) WAIT(5000); }
+        for (int i = 0; i < 20; i++) { WAIT(1000); if (InterlockedExchange(&toggle, 0)) begin(); } tables.forget();
+    }
+    showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0;
     int searches = 0;
     for (;; WAIT(0)) {
         if (applier.lost && found && !open_ && searches >= 3) applier.lost = false;   // not getting anywhere: leave it
-        if (applier.lost && found && !open_) { applier.lost = false; searches++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); seen.clear(); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); }
+        if (applier.lost && found && !open_) { applier.lost = false; searches++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); seen.clear(); if (!search()) { InterlockedExchange(&found, 1); applier.lost = true; } }
         if (!found) { if (InterlockedExchange(&toggle, 0)) begin(); continue; }
-        if (applier.tick()) { m.change = GetTickCount(); note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); }
-        const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); continue; } if (t && begin()) continue;
+        if (applier.tick()) { m.change = GetTickCount(); note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); if (!applier.worked()) { showNotification("Bumper Stickers: the game didn't take the stickers on this car."); applier.release(); } }
+        const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); if (open_ && !m.wait && applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release(); continue; } if (t && begin()) continue;
         if (applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release();
         if (GetTickCount() - look < 700 || applier.holding() >= 0) continue; look = GetTickCount(); if (!cars.empty()) dressOne();
     }
 }
+// Before a plugin reload, and again (nothing left to do) when the plugin goes.
+void leave() {
+    InterlockedExchange(&stop, 1); applier.release(); if (only) CloseHandle(only); only = nullptr; keyboardHandlerUnregister(keys); scriptUnregister(self);
+}
+void unloading() { if (open_) { open_ = false; CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE); } leave(); }
 }
 BOOL WINAPI DllMain(HMODULE h, DWORD why, LPVOID) {
-    if (why == DLL_PROCESS_ATTACH) { self = h; char p[MAX_PATH]; const DWORD n = GetModuleFileNameA(h, p, MAX_PATH); if (!n || n >= MAX_PATH) return FALSE; saveFile = p; saveFile.erase(saveFile.find_last_of('.')); saveFile += ".txt"; scriptRegister(h, run); keyboardHandlerRegister(keys); }
-    else if (why == DLL_PROCESS_DETACH) { if (only) CloseHandle(only); applier.release(); keyboardHandlerUnregister(keys); scriptUnregister(h); }
+    if (why == DLL_PROCESS_ATTACH) { self = h; files::init(h); if (files::g_name.empty()) files::g_name = L"BumperStickers"; unloadHandlerRegister(h, unloading); scriptRegister(h, run); keyboardHandlerRegister(keys); }
+    else if (why == DLL_PROCESS_DETACH) leave();
     return TRUE;
 }
