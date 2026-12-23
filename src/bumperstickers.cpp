@@ -104,8 +104,11 @@ void frame() {
     if (m.wait && GetTickCount() - m.change > 300) { m.wait = false; m.change = GetTickCount(); if (!applier.put(m.v, m.part, m.pick)) { note("BumperStickers: couldn't put the stickers on"); showNotification("Bumper Stickers: couldn't change this car."); end(false); return; } }
     draw();
 }
+HANDLE only = nullptr;
 void run() {
     while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification("Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
+    // Two copies (one in mods, one in VISE's plugins) would write over each other: only the first one runs.
+    if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification("Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
     load(); WAIT(4000); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); while (!found) WAIT(500); showNotification("Bumper Stickers ready. F7 at your car.");  DWORD look = 0;
     int searches = 0;
     for (;; WAIT(0)) {
@@ -124,6 +127,6 @@ void run() {
 }
 BOOL WINAPI DllMain(HMODULE h, DWORD why, LPVOID) {
     if (why == DLL_PROCESS_ATTACH) { self = h; char p[MAX_PATH]; const DWORD n = GetModuleFileNameA(h, p, MAX_PATH); if (!n || n >= MAX_PATH) return FALSE; saveFile = p; saveFile.erase(saveFile.find_last_of('.')); saveFile += ".txt"; scriptRegister(h, run); keyboardHandlerRegister(keys); }
-    else if (why == DLL_PROCESS_DETACH) { applier.release(); keyboardHandlerUnregister(keys); scriptUnregister(h); }
+    else if (why == DLL_PROCESS_DETACH) { if (only) CloseHandle(only); applier.release(); keyboardHandlerUnregister(keys); scriptUnregister(h); }
     return TRUE;
 }

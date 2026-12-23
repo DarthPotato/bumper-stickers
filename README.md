@@ -52,6 +52,7 @@ edit your save file; on a car you own, the game may save the sticker part itself
   upgrades should be fine (not tested yet); a complete rebuild may count as a new car.
 - The mod is ready a short while after the game loads (about 10 seconds in our tests), and says so.
 - Stickers other cars wear are left as they are.
+- Install it in one place only. If a second copy is running, it stays off and says so.
 - Seen working in the game on the Sultan, Banshee and Buffalo. The other cars use the same tables but haven't been tried,
   and neither has a controller.
 
