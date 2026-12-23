@@ -69,6 +69,10 @@ them for a few seconds while it puts the part on, and then puts the game's own v
 165 layouts on made-up tables. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
 wrote ourselves.
 
+## Credits
+
+By DarthPotato, built with Claude (Anthropic's AI).
+
 ## License
 
 MIT (LICENSE). The ViceHook SDK in `sdk\` is MIT (`sdk/LICENSE-ViceHook`); its `natives.h` is adapted from the GTA VI
