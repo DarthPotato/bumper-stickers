@@ -81,13 +81,14 @@ Vehicle myCar() {
 float across(int spot) { return fromHalf(SPOTS[PARTS[m.part].first + spot].pos) + m.pick[spot].dx; }
 float g_rear = 2.25f, g_half = .95f;   // the car's size: middle to rear end, middle to side
 void measure() {
-    g_rear = 2.25f; g_half = .95f; Vector3 lo{}, hi{}; MISC::GET_MODEL_DIMENSIONS(ENTITY::GET_ENTITY_MODEL(m.v), (Any)&lo, (Any)&hi);
+    g_rear = 2.25f; g_half = .95f; alignas(16) Vector3 lo{}; alignas(16) Vector3 hi{};   // the game writes them with aligned moves
+    const auto key = vh::invoke<unsigned long long>(0x6DEF2C9A2589560Cull, m.v); if (key >> 32) vh::invoke<void>(0x2FAB58182347222Aull, key, &lo, &hi);   // GET_ENTITY_MODEL, GET_MODEL_DIMENSIONS: it wants all 64 bits of the model's name
     if (lo.y < -1.2f && lo.y > -9.f && hi.x > .4f && hi.x < 2.5f) { g_rear = -lo.y; g_half = hi.x; }   // else: an ordinary car's
     note("BumperStickers: size of %08X: x %.2f to %.2f, y %.2f to %.2f, z %.2f to %.2f", ENTITY::GET_ENTITY_MODEL(m.v), lo.x, hi.x, lo.y, hi.y, lo.z, hi.z);
 }
 void aim(bool jump = false) {   // from behind, turned towards the chosen spot: the outer ones are often round the corner, on the car's side
     float to = m.turn; if (m.row) to += std::clamp((across(m.order[m.row - 1]) - m.mid) * 340.f, -80.f, 80.f); to = std::clamp(to, -100.f, 100.f); m.yaw = jump ? to : m.yaw + (to - m.yaw) * .12f;   // to the left of the car: more than 0
-    const float a = m.yaw * .0174533f, s = std::sin(a), c = std::cos(a), big = std::clamp(g_rear / 2.3f, 1.f, 1.5f), far_ = (m.row ? 1.55f : 2.2f) * big; const Vector3 on{-(g_half - .2f) * s, -g_rear + .55f * (1 - c), 0.f}, at{on.x - (m.row ? .3f : .4f) * c, on.y + (m.row ? .3f : .4f) * s, .02f}, off{at.x - far_ * s, at.y - far_ * c, .5f * big};   // the car to the right of the menu
+    const float a = m.yaw * .0174533f, s = std::sin(a), c = std::cos(a), big = std::clamp(g_rear / 2.3f, 1.f, 1.5f), far_ = (m.row ? 1.55f : 2.2f) * big * big; const Vector3 on{-(g_half - .2f) * s, -g_rear + .55f * (1 - c), 0.f}, at{on.x - (m.row ? .3f : .4f) * c, on.y + (m.row ? .3f : .4f) * s, .02f}, off{at.x - far_ * s, at.y - far_ * c, .5f * big};   // the car to the right of the menu
     CAM::SET_CAM_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, off), FALSE); CAM::POINT_CAM_AT_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, at)); CAM::SET_CAM_ACTIVE(m.cam, TRUE); CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
 }
 bool begin() {

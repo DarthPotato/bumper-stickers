@@ -58,8 +58,8 @@ edit your save file; on a car you own, the game may save the sticker part itself
 - Stickers other cars wear are left as they are. A stranger's car that is nearly the same as a saved one you don't own could be
   taken for it.
 - Install it in one place only. If a second copy is running, it stays off and says so.
-- Seen working in the game on the Sultan, Banshee and Buffalo. The other cars use the same tables but haven't been tried,
-  and neither has a controller.
+- Seen working in the game on the Sultan, Banshee, Buffalo and Reclaimer, on VODKA and larp-more-better. The other cars use
+  the same tables but haven't been tried, and neither has a controller.
 
 ## How it works
 
