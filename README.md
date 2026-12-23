@@ -8,14 +8,14 @@ car and choose what goes where. Everything it uses is already in the game; the m
 - 90 of the game's own designs: single stickers, pairs and small clusters.
 - 84 cars have bumper sticker spots, from 1 to 8 at a time, and most have two layouts to choose from.
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
-- Your car keeps its stickers: they are saved and put back on when you get in.
+- Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
 **Version 0.1.0, a first test version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
 
-Press **F7** in your car, or next to the last one you drove, with the car standing still.
+Press **`\`** (the key next to `]`) in your car, or next to the last one you drove, with the car standing still.
 
 | Key | Does |
 | --- | --- |
@@ -34,6 +34,9 @@ Press **F7** in your car, or next to the last one you drove, with the car standi
 On a controller the d-pad moves and changes, A keeps, B cancels and the shoulder buttons turn the view. Opening the menu
 takes a keyboard.
 
+Another key: change `key=` in `BumperStickers.ini`, which the mod makes next to itself, and restart the game. It takes one
+character, F1 to F24, or a key code like `0xDC`.
+
 ## Install
 
 Needs **ViceHook 0.12 or newer** in your layer's mods folder ([releases](https://github.com/0x000NULL/vicehook/releases)).
@@ -48,11 +51,12 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 ## Good to know
 
-- The mod knows your car by its model and all its parts. (The game's save has an ID for each car you own, but the mod
-  doesn't read it yet.) A repaint or a few
-  upgrades should be fine (not tested yet); a complete rebuild may count as a new car.
+- A car you own is known by the game's own ID for it, so paint, wheels and upgrades don't matter. Any other car is known by
+  its model and parts, and the mod keeps up with changes while you're near it.
+- If a paint job or a shop takes the stickers off, the mod puts them back. To get rid of them, empty the spots in the menu.
 - The mod is ready a short while after the game loads (about 10 seconds in our tests), and says so.
-- Stickers other cars wear are left as they are.
+- Stickers other cars wear are left as they are. A stranger's car that is nearly the same as a saved one you don't own could be
+  taken for it.
 - Install it in one place only. If a second copy is running, it stays off and says so.
 - Seen working in the game on the Sultan, Banshee and Buffalo. The other cars use the same tables but haven't been tried,
   and neither has a controller.
@@ -61,12 +65,12 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 The car's sticker part names a layout and a list of designs. The mod finds those tables in memory, writes your choice into
 them for a few seconds while it puts the part on, and then puts the game's own values back. Details:
-[gta6-mod-research](https://github.com/DarthPotato/gta6-mod-research) (Car stickers).
+[gta6-mod-research](https://github.com/DarthPotato/gta6-mod-research) (Car stickers, Owned cars).
 
 ## Build
 
-`build.bat` (MSVC 2022 Build Tools, x64) builds `build\BumperStickers.asi`. `build-test.bat` runs the offline test: all
-165 layouts on made-up tables. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
+`build.bat` (MSVC 2022 Build Tools, x64) builds `build\BumperStickers.asi`. `build-test.bat` runs the offline tests: all
+165 layouts on made-up tables, and the car ID lookup on made-up memory. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
 wrote ourselves.
 
 ## Credits

@@ -1,43 +1,72 @@
 // Bumper Stickers: pick single bumper stickers, live on your car. ViceHook plugin, story build 1.0.2.1 only.
 #include "stickers.h"
 #include "natives.h"
+#include "carid.h"
 #include <cstdarg>
 #include <cstdio>
 #include <string>
 namespace {
-constexpr DWORD BUILD = 1794606036; constexpr int KEY_OPEN = VK_F7;
+constexpr DWORD BUILD = 1794606036; int keyOpen = VK_OEM_5; std::string keyName = "\\";   // the key next to ] (every F key belongs to a launcher or a mod menu)
 Tables tables; Applier applier(tables); volatile LONG found = 0; HMODULE self; std::string saveFile;
 void note(const char* f, ...) { char s[400]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); logLine(s); }
 DWORD WINAPI finder(LPVOID) {
     tables.find(); int cars = 0; for (int i = 0; i < PART_N; i++) cars += tables.ready(i); int d = 0; for (auto x : tables.design) d += x != nullptr; note("BumperStickers: %d of %d tables in %lu ms: %d of %d bumper layouts, %d of %d stickers", tables.found, Tables::ALL, tables.ms, cars, PART_N, d, DESIGN_N); for (int i = 0; i < PART_N; i++) if (!tables.ready(i)) note("BumperStickers: missing model %08X part %08X: entry %d spots %d", PARTS[i].model, PARTS[i].part, tables.entry[i] != nullptr, tables.spots[i] != nullptr); InterlockedExchange(&found, 1); return 0; }
 
-// ---- What each car wears. A car is known by its model and its other parts (paint, wheels...), as the game gives no lasting id.
-struct Car { unsigned model = 0, part = 0; Pick pick[MAX_SPOTS]; std::vector<unsigned> looks; };
-std::vector<Car> cars;
+// ---- What each car wears. A car the player owns is known by the game's own id for it (carid.h), so nothing done to it matters. Any other
+// car is known by its model and its other parts (paint, wheels...), which are kept up to date while it's around.
+struct Car { unsigned model = 0, part = 0, id = 0; Pick pick[MAX_SPOTS]; std::vector<unsigned> looks; int key = 0; };
+std::vector<Car> cars; int lastKey = 0;
 bool real(const Vehicle& v) { static const Vehicle none{}; return memcmp(&v, &none, sizeof v) && ENTITY::DOES_ENTITY_EXIST(v); }
 int partIndex(unsigned model, unsigned part) { for (int i = 0; i < PART_N; i++) if (PARTS[i].model == model && PARTS[i].part == part) return i; return -1; }
 std::vector<unsigned> looksOf(Vehicle v) { std::vector<unsigned> r = partsOf(v); r.erase(std::remove_if(r.begin(), r.end(), isBumper), r.end()); std::sort(r.begin(), r.end()); return r; }
 float alike(const std::vector<unsigned>& a, const std::vector<unsigned>& b) { if (a.empty() || b.empty()) return a.empty() && b.empty() ? 1.f : 0.f; size_t same = 0; for (unsigned x : a) same += std::binary_search(b.begin(), b.end(), x); return 2.f * same / (a.size() + b.size()); }
-int carOf(Vehicle v) { const unsigned model = ENTITY::GET_ENTITY_MODEL(v); int best = -1; float score = .9f;   /* two random cars of a model were 60 to 75 % alike */ std::vector<unsigned> looks; for (int i = 0; i < (int)cars.size(); i++) if (cars[i].model == model) { if (looks.empty()) looks = looksOf(v); const float s = alike(looks, cars[i].looks); if (s >= score) { score = s; best = i; } } return best; }
+unsigned carId(Vehicle v) { return carId(v, ENTITY::GET_ENTITY_MODEL(v)); }
+int carOf(Vehicle v) {
+    const unsigned model = ENTITY::GET_ENTITY_MODEL(v); if (std::none_of(cars.begin(), cars.end(), [&](const Car& c) { return c.model == model; })) return -1;
+    const unsigned id = carId(v); if (id) for (int i = 0; i < (int)cars.size(); i++) if (cars[i].id == id) return cars[i].model == model ? i : -1;
+    const auto looks = looksOf(v); int best = -1; float score = .9f;   // two random cars of a model were 60 to 75 % alike
+    for (int i = 0; i < (int)cars.size(); i++) if (cars[i].model == model) { const float a = alike(looks, cars[i].looks); if (a >= score && (a >= .98f || !id || !cars[i].id)) { score = a; best = i; } }
+    return best;
+}
 void load() {
     FILE* f = nullptr; if (fopen_s(&f, saveFile.c_str(), "r") || !f) return; static char line[32768];
     while (fgets(line, sizeof line, f)) { Car c; int at = 0, used = 0; if (sscanf_s(line, "car %x %x%n", &c.model, &c.part, &at) < 2) continue; const char* s = line + at; unsigned id; Pick p; int spot;
         while (sscanf_s(s, " s %d %x %f %f %f%n", &spot, &id, &p.size, &p.dx, &p.dy, &used) == 5) { s += used; p.design = -1; for (int d = 0; d < DESIGN_N; d++) if (DESIGNS[d].id == id) p.design = d; if (spot >= 0 && spot < MAX_SPOTS && std::isfinite(p.size) && std::isfinite(p.dx) && std::isfinite(p.dy)) c.pick[spot] = p; }
-        while (sscanf_s(s, " p %x%n", &id, &used) == 1) { s += used; c.looks.push_back(id); } std::sort(c.looks.begin(), c.looks.end()); if (partIndex(c.model, c.part) >= 0) cars.push_back(c); }
+        if (sscanf_s(s, " id %x%n", &c.id, &used) == 1) s += used; while (sscanf_s(s, " p %x%n", &id, &used) == 1) { s += used; c.looks.push_back(id); } std::sort(c.looks.begin(), c.looks.end()); c.key = ++lastKey; if (partIndex(c.model, c.part) >= 0) cars.push_back(c); }
     fclose(f); note("BumperStickers: stickers for %d cars loaded", (int)cars.size());
 }
 bool save() {
     const std::string tmp = saveFile + ".new"; FILE* f = nullptr; if (fopen_s(&f, tmp.c_str(), "w") || !f) return false; fputs("# Bumper Stickers: one car a line\n", f);
-    for (auto& c : cars) { fprintf(f, "car %08X %08X", c.model, c.part); for (int i = 0; i < MAX_SPOTS; i++) if (c.pick[i].design >= 0) fprintf(f, " s %d %08X %.3f %.4f %.4f", i, DESIGNS[c.pick[i].design].id, c.pick[i].size, c.pick[i].dx, c.pick[i].dy); for (unsigned p : c.looks) fprintf(f, " p %08X", p); fputc('\n', f); }
+    for (auto& c : cars) { fprintf(f, "car %08X %08X", c.model, c.part); for (int i = 0; i < MAX_SPOTS; i++) if (c.pick[i].design >= 0) fprintf(f, " s %d %08X %.3f %.4f %.4f", i, DESIGNS[c.pick[i].design].id, c.pick[i].size, c.pick[i].dx, c.pick[i].dy); if (c.id) fprintf(f, " id %08X", c.id); for (unsigned p : c.looks) fprintf(f, " p %08X", p); fputc('\n', f); }
     const bool ok = !ferror(f); return fclose(f) == 0 && ok && MoveFileExA(tmp.c_str(), saveFile.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+// ---- The settings file: which key opens the menu
+int keyFrom(const std::string& t) {   // one character, F1 to F24, or a key code like 0xDC; 0 when it's none of these
+    if (t.size() == 1) { const SHORT k = VkKeyScanA(t[0]); return k == -1 ? 0 : k & 0xFF; }
+    if (t.size() > 1 && (t[0] == 'F' || t[0] == 'f')) { const int n = atoi(t.c_str() + 1); return n >= 1 && n <= 24 ? VK_F1 + n - 1 : 0; }
+    if (t.size() > 2 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) { const long k = strtol(t.c_str(), nullptr, 16); return k > 6 && k < 255 ? (int)k : 0; }
+    return 0;
+}
+void settings() {
+    const std::string ini = saveFile.substr(0, saveFile.find_last_of('.')) + ".ini"; if (GetFileAttributesA(ini.c_str()) == INVALID_FILE_ATTRIBUTES) { FILE* f = nullptr; if (!fopen_s(&f, ini.c_str(), "w") && f) { fputs("; Bumper Stickers. The key that opens the menu: one character, F1 to F24, or a key code like 0xDC. Read when the game starts.\n[BumperStickers]\nkey=\\\n", f); fclose(f); } }
+    char t[32]; GetPrivateProfileStringA("BumperStickers", "key", "\\", t, sizeof t, ini.c_str()); int k = keyFrom(t); if (k) keyName = t; else { note("BumperStickers: key=%s isn't a key, using \\", t); k = keyFrom("\\"); }
+    if (k) keyOpen = k; note("BumperStickers: menu on %s (key code %02X)", keyName.c_str(), keyOpen);
 }
 
 // ---- The menu
 volatile LONG toggle = 0; volatile LONG pressed[256]; volatile bool open_ = false;
-void keys(DWORD k, WORD, BYTE, BOOL, BOOL alt, BOOL before, BOOL up) { if (up || alt || k > 255) return; if (k == KEY_OPEN && !before) InterlockedExchange(&toggle, 1); else if (open_) InterlockedIncrement(&pressed[k]); }
+void keys(DWORD k, WORD, BYTE, BOOL, BOOL alt, BOOL before, BOOL up) { if (up || alt || k > 255) return; if ((int)k == keyOpen && !before) InterlockedExchange(&toggle, 1); else if (open_) InterlockedIncrement(&pressed[k]); }
 bool hit(int k) { return InterlockedExchange(&pressed[k], 0) > 0; }
 bool hit(int a, int b) { const bool x = hit(a), y = hit(b); return x || y; }
-Vehicle dressed{};   // the car whose stickers are on already
+// The cars looked at already: on (their stickers are on) or not one of the player's. One that isn't is looked at again now and then,
+// since a car that just appeared may not have all its parts yet.
+struct Seen { Vehicle v; bool on; int part; DWORD at; int key; };   // key: which saved car it is
+std::vector<Seen> seen;
+Seen* seenOf(Vehicle v) { for (auto& s : seen) if (s.v == v) return &s; return nullptr; }
+void mark(Vehicle v, bool on, int part, int key = 0) { if (Seen* s = seenOf(v)) *s = {v, on, part, GetTickCount(), key}; else seen.push_back({v, on, part, GetTickCount(), key}); }
+bool isOn(Vehicle v) { const Seen* s = seenOf(v); return s && s->on; }
+float away(Vehicle v) { const Vector3 p = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), q = ENTITY::GET_ENTITY_COORDS(v, TRUE); return std::hypot(p.x - q.x, p.y - q.y); }
 struct Menu {
     Vehicle v{}; int part = -1, row = 0, cam = 0, filter = 0; std::vector<int> layouts; int layout = 0; Pick pick[MAX_SPOTS], before[MAX_SPOTS]; int partBefore = -1; unsigned stock = 0; std::vector<int> order; DWORD change = 0; bool wait = false, touched = false; float mid = 0, yaw = 0, turn = 0; std::vector<std::vector<Pick>> kept; unsigned rng = 1;
 } m;
@@ -70,12 +99,12 @@ bool begin() {
     m.part = m.layouts[0]; const int c = carOf(m.v); if (c >= 0) { const int p = partIndex(cars[c].model, cars[c].part); for (int i = 0; i < (int)m.layouts.size(); i++) if (m.layouts[i] == p) { m.layout = i; m.part = m.partBefore = p; std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.pick); std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.before); } }
     for (unsigned p : partsOf(m.v)) if (partIndex(model, p) >= 0) m.stock = p;
     float lo = 9, hi = -9; for (int l : m.layouts) for (int i = 0; i < PARTS[l].n; i++) { const float x = fromHalf(SPOTS[PARTS[l].first + i].pos); lo = std::min(lo, x); hi = std::max(hi, x); } m.mid = (lo + hi) / 2;   // both layouts together go as far to the left as to the right
-    m.rng = GetTickCount() | 1; sortSpots(); for (auto& p : pressed) InterlockedExchange(&p, 0); m.cam = CAM::CREATE_CAMERA_WITH_PARAMS(0x19286A9u, ENTITY::GET_ENTITY_COORDS(m.v, TRUE), Vector3{}, 45.f, TRUE, 2); measure(); aim(true); if (m.partBefore >= 0 && !(dressed == m.v)) { show(); m.touched = false; } open_ = true; return true;
+    m.rng = GetTickCount() | 1; sortSpots(); for (auto& p : pressed) InterlockedExchange(&p, 0); m.cam = CAM::CREATE_CAMERA_WITH_PARAMS(0x19286A9u, ENTITY::GET_ENTITY_COORDS(m.v, TRUE), Vector3{}, 45.f, TRUE, 2); measure(); aim(true); if (m.partBefore >= 0 && !isOn(m.v)) { show(); m.touched = false; } open_ = true; return true;
 }
 void end(bool keep) {
     open_ = false; const bool there = ENTITY::DOES_ENTITY_EXIST(m.v); bool any = false; for (auto& p : m.pick) any |= p.design >= 0;
-    if (keep && there && !m.touched) { if (!m.wait) dressed = m.v; } else if (keep && there) {
-        const int c = carOf(m.v); if (c >= 0) cars.erase(cars.begin() + c); if (any) { Car n; n.model = PARTS[m.part].model; n.part = PARTS[m.part].part; std::copy(m.pick, m.pick + MAX_SPOTS, n.pick); n.looks = looksOf(m.v); cars.push_back(n); } dressed = m.v;
+    if (keep && there && !m.touched) { const int c = carOf(m.v); if (!m.wait) mark(m.v, true, m.part, c < 0 ? 0 : cars[c].key); } else if (keep && there) {
+        const int c = carOf(m.v); if (c >= 0) cars.erase(cars.begin() + c); int key = 0; if (any) { Car n; n.model = PARTS[m.part].model; n.part = PARTS[m.part].part; std::copy(m.pick, m.pick + MAX_SPOTS, n.pick); n.looks = looksOf(m.v); n.id = carId(m.v); n.key = key = ++lastKey; note("BumperStickers: car %08X saved, the game's id for it %08X", n.model, n.id); cars.push_back(n); } mark(m.v, true, m.part, key);
         if (!any) { applier.release(); clearBumper(m.v); } else if (m.wait) applier.put(m.v, m.part, m.pick);
         showNotification(save() ? any ? "Stickers saved." : "Stickers removed." : "Bumper Stickers: couldn't write the save file.");
     } else if (there && m.touched) { if (m.partBefore >= 0) applier.put(m.v, m.partBefore, m.before); else { applier.release(); clearBumper(m.v); if (m.stock) addVehiclePart(m.v, m.stock); } }
@@ -110,24 +139,57 @@ void frame() {
     if (m.wait && GetTickCount() - m.change > 300) { m.wait = false; m.change = GetTickCount(); if (!applier.put(m.v, m.part, m.pick)) { note("BumperStickers: couldn't put the stickers on"); showNotification("Bumper Stickers: couldn't change this car."); end(false); return; } }
     draw();
 }
+// The vehicles within RADIUS metres, from the game's own search.
+std::vector<Vehicle> around(float radius) {
+    std::vector<Vehicle> r; const int set = ITEMSET::CREATE_ITEMSET(TRUE); if (!ITEMSET::IS_ITEMSET_VALID(set)) return r;
+    vh::invoke<int>(0xF9ACE1E1A64A83B4ull, ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), radius, set, 2);   // _GET_ENTITIES_NEAR_POINT; 2: vehicles
+    const int n = ITEMSET::GET_ITEMSET_SIZE(set); for (int i = 0; i < n && i < 512; i++) if (const int item = ITEMSET::GET_INDEXED_ITEM_IN_ITEMSET(i, set)) { const Vehicle v = vh::invoke<Vehicle>(0xE8C8E64C1A873751ull, item); if (real(v)) r.push_back(v); }   // _GET_VEHICLE_FROM_INDEXED_ITEM
+    ITEMSET::DESTROY_ITEMSET(set); return r;
+}
+// What was done to a car that wears its stickers (paint, wheels, a new spoiler...) goes into the save file, so it's still known next time.
+void learn() {
+    static DWORD last = 0; if (GetTickCount() - last < 4000) return; last = GetTickCount(); bool changed = false; static unsigned passes = 0; passes++;
+    for (Seen& s : seen) { if (!s.on || !s.key || !real(s.v)) continue; for (Car& c : cars) if (c.key == s.key) {
+        if (ENTITY::GET_ENTITY_MODEL(s.v) != c.model) break; const unsigned id = c.id || passes % 8 ? 0 : carId(s.v);   // a look through 16 MB: seldom
+        auto looks = looksOf(s.v); if (looks.size() * 10 < c.looks.size() * 7) break;   // half loaded
+        const auto parts = partsOf(s.v); if (std::find(parts.begin(), parts.end(), c.part) == parts.end()) { note("BumperStickers: car %08X lost its stickers (a respray or a new preset?), putting them back", c.model); s.on = false; s.at = GetTickCount() - 3000; }
+        if (looks != c.looks) { note("BumperStickers: car %08X looks different now (%.0f %% the same)", c.model, 100 * alike(looks, c.looks)); c.looks = looks; changed = true; }
+        if (id) { note("BumperStickers: car %08X is one of the player's own, id %08X", c.model, id); c.id = id; changed = true; } break; } }
+    if (changed && !save()) note("BumperStickers: couldn't write the save file");
+}
+// A saved car nearby: its stickers go back on, one car at a time. The one the player is in goes first.
+void dressOne() {
+    seen.erase(std::remove_if(seen.begin(), seen.end(), [](const Seen& s) { return !real(s.v) || away(s.v) > 90.f; }), seen.end());   // far away the game may drop its look: once more on the way back
+    static bool entered = false; const Vehicle in = PED::GET_VEHICLE_PED_IS_USING(PLAYER::PLAYER_PED_ID(), FALSE); const bool now = real(in), justIn = now && !entered; entered = now;
+    std::vector<Vehicle> near_; if (now) near_.push_back(in); for (const Vehicle v : around(70.f)) near_.push_back(v);
+    for (const Vehicle v : near_) {
+        const unsigned model = ENTITY::GET_ENTITY_MODEL(v); if (std::none_of(cars.begin(), cars.end(), [&](const Car& c) { return c.model == model; })) continue;
+        const bool mine = now && v == in; if (const Seen* s = seenOf(v)) if (s->on || (!(mine && justIn) && GetTickCount() - s->at < 5000)) continue;
+        const int c = carOf(v), p = c < 0 ? -1 : partIndex(cars[c].model, cars[c].part);
+        const bool twin = c >= 0 && !mine && !cars[c].id && std::any_of(seen.begin(), seen.end(), [&](const Seen& s) { return s.on && s.key == cars[c].key && !(s.v == v); });   // the player's own is here already
+        if (p < 0 || twin) { mark(v, false, -1); continue; }
+        if (!applier.put(v, p, cars[c].pick)) { mark(v, false, -1); return; }
+        const unsigned id = carId(v), was = cars[c].id; if (id && id != was) { cars[c].id = id; save(); }
+        mark(v, true, p, cars[c].key); m.change = GetTickCount(); note("BumperStickers: car %08X dressed again, %.0f m away%s, known by its %s", cars[c].model, away(v), mine ? ", in it" : "", id && id == was ? "id" : "looks");
+        return;
+    }
+    learn();
+}
 HANDLE only = nullptr;
 void run() {
     while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification("Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
     // Two copies (one in mods, one in VISE's plugins) would write over each other: only the first one runs.
     if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification("Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
-    load(); WAIT(4000); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); while (!found) WAIT(500); showNotification("Bumper Stickers ready. F7 at your car.");  DWORD look = 0;
+    settings(); load(); WAIT(4000); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); while (!found) WAIT(500); showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0;
     int searches = 0;
     for (;; WAIT(0)) {
         if (applier.lost && found && !open_ && searches >= 3) applier.lost = false;   // not getting anywhere: leave it
-        if (applier.lost && found && !open_) { applier.lost = false; searches++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); dressed = Vehicle{}; CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); }
+        if (applier.lost && found && !open_) { applier.lost = false; searches++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); seen.clear(); CloseHandle(CreateThread(nullptr, 0, finder, nullptr, 0, nullptr)); }
         if (!found) { if (InterlockedExchange(&toggle, 0)) begin(); continue; }
         if (applier.tick()) { m.change = GetTickCount(); note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); }
         const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); continue; } if (t && begin()) continue;
         if (applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release();
-        if (GetTickCount() - look < 700 || applier.holding() >= 0) continue; look = GetTickCount(); const Vehicle v = PED::GET_VEHICLE_PED_IS_USING(PLAYER::PLAYER_PED_ID(), FALSE);   // a saved car: its stickers go back on
-        if (real(dressed) && !real(v)) { const Vector3 p = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), q = ENTITY::GET_ENTITY_COORDS(dressed, TRUE); if (std::hypot(p.x - q.x, p.y - q.y) > 80.f) dressed = Vehicle{}; }   // far away the game may drop its look: once more on the way back
-        if (!real(v) || v == dressed) continue; dressed = v; const int c = carOf(v); if (c < 0) continue; const int p = partIndex(cars[c].model, cars[c].part);
-        if (p >= 0 && applier.put(v, p, cars[c].pick)) { m.change = GetTickCount(); note("BumperStickers: car %08X dressed again", cars[c].model); auto now = looksOf(v); if (now != cars[c].looks) { cars[c].looks = now; save(); } }
+        if (GetTickCount() - look < 700 || applier.holding() >= 0) continue; look = GetTickCount(); if (!cars.empty()) dressOne();
     }
 }
 }
