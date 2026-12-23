@@ -1,0 +1,112 @@
+// Finds the game's bumper sticker tables in memory and puts chosen stickers on one car. Game thread only, but for Tables::find.
+#pragma once
+#include <windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <vector>
+#include "main.h"
+#include "data.h"
+constexpr unsigned BUMPER_SLOT = 0xE9E16D84u;
+constexpr int DESIGN_N = (int)_countof(DESIGNS), PART_N = (int)_countof(PARTS), LIST_N = (int)_countof(STICKER_LISTS), MAX_SPOTS = 8;
+struct Pick { int design = -1; float size = 1.f, dx = 0.f, dy = 0.f; };   // design -1: empty. dx, dy: moved, in the bumper's own units
+
+inline float fromHalf(unsigned h) { h &= 0xFFFF; const int e = h >> 10 & 31, m = h & 1023; const float v = e ? std::ldexp(1.f + m / 1024.f, e - 15) : std::ldexp(m / 1024.f, -14); return h & 0x8000 ? -v : v; }
+inline unsigned toHalf(float f) {
+    unsigned s = 0; if (f < 0) { s = 0x8000; f = -f; } if (!(f > 6.2e-5f)) return s; if (f > 65000.f) f = 65000.f;
+    int e; const float m = std::frexp(f, &e); unsigned r = (unsigned)std::lround((m * 2 - 1) * 1024); e += 14; if (r == 1024) { r = 0; e++; } return s | (unsigned)e << 10 | r;
+}
+inline bool peek(const void* p, void* o, size_t n) { SIZE_T g; return ReadProcessMemory(GetCurrentProcess(), p, o, n, &g) && g == n; }
+inline bool poke(void* p, const void* o, size_t n) { SIZE_T g; return WriteProcessMemory(GetCurrentProcess(), p, o, n, &g) && g == n; }
+
+struct Tables {
+    unsigned *entry[PART_N]{}, *spots[PART_N]{}, *design[DESIGN_N]{}, *list[LIST_N]{};
+    unsigned short chance[PART_N]{}; int found = 0; unsigned long ms = 0; static constexpr int ALL = 2 * PART_N + DESIGN_N + LIST_N;
+    static unsigned shapeWord(const Spot& s) { return 3u | s.w << 8 | s.h << 16 | (unsigned)s.flag << 24; }
+    static bool isRun(const unsigned* b, const Part& p) { for (int q = 0; q < p.n; q++, b += 10) { const Spot& s = SPOTS[p.first + q]; if (b[0] != s.name || b[1] != s.tag || b[2] != shapeWord(s) || b[3] != s.size || b[4] != s.pos) return false; } return true; }
+    // About 15 seconds, so on a thread of its own.
+    void find() {
+        const DWORD t0 = GetTickCount(); constexpr size_t PART = 4u << 20, EXTRA = 1024; std::vector<unsigned> store((PART + EXTRA) / 4); unsigned* buf = store.data(); const char *mine = (char*)buf, *mineEnd = mine + PART + EXTRA;
+        struct Key { unsigned v; int kind, i; }; std::vector<Key> keys; std::vector<unsigned char> maybe(65536);
+        for (int i = 0; i < PART_N; i++) { keys.push_back({PARTS[i].entry, 0, i}); keys.push_back({SPOTS[PARTS[i].first].name, 1, i}); }
+        for (int i = 0; i < DESIGN_N; i++) keys.push_back({DESIGNS[i].id, 2, i}); for (int i = 0; i < LIST_N; i++) keys.push_back({STICKER_LISTS[i].d[0], 3, i});
+        std::sort(keys.begin(), keys.end(), [](const Key& a, const Key& b) { return a.v < b.v; }); for (auto& k : keys) maybe[k.v & 0xFFFF] = 1;
+        MEMORY_BASIC_INFORMATION m;
+        for (char* a = nullptr; found < ALL && VirtualQuery(a, &m, sizeof m); a = (char*)m.BaseAddress + m.RegionSize) {
+            if (m.State != MEM_COMMIT || m.Type == MEM_IMAGE || (m.Protect & (PAGE_GUARD | PAGE_WRITECOMBINE | PAGE_NOCACHE)) || !(m.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) continue;
+            for (size_t o = 0; o < m.RegionSize && found < ALL; o += PART) {
+                const size_t left = m.RegionSize - o, ask = left < PART + EXTRA ? left : PART + EXTRA; char* base = (char*)m.BaseAddress + o; SIZE_T got = 0;
+                if ((mine < base + ask && base < mineEnd) || !ReadProcessMemory(GetCurrentProcess(), base, buf, ask, &got)) continue; if (got < ask) memset((char*)buf + got, 0, ask - got);
+                for (size_t i = 0; i * 4 < PART && i * 4 + 4 <= got; i++) {
+                    const unsigned v = buf[i]; if (!maybe[v & 0xFFFF]) continue; const size_t room = got / 4 - i; unsigned* at = (unsigned*)(base + i * 4);
+                    for (auto k = std::lower_bound(keys.begin(), keys.end(), v, [](const Key& x, unsigned y) { return x.v < y; }); k != keys.end() && k->v == v; ++k) {
+                        if (k->kind == 0) { const Part& p = PARTS[k->i]; if (room >= 12 && !buf[i + 1] && buf[i + 2] == p.preset && buf[i + 6] == STICKER_LISTS[p.list].group && (buf[i + 7] & 0xFFFF) <= 0x3C00) { if (!entry[k->i]) { entry[k->i] = at; chance[k->i] = (unsigned short)buf[i + 7]; found++; } } }
+                        else if (k->kind == 1) { const Part& p = PARTS[k->i]; if (room >= (size_t)p.n * 10 && isRun(buf + i, p)) { if (!spots[k->i]) { spots[k->i] = at; found++; } } }
+                        else if (k->kind == 2) { const Design& d = DESIGNS[k->i]; if (room >= 22 && buf[i + 2] == (unsigned)d.tex && buf[i + 3] == (unsigned)(d.tex >> 32) && ((unsigned char*)(buf + i))[59] == d.w && ((unsigned char*)(buf + i))[60] == d.h) { if (!design[k->i]) { design[k->i] = at; found++; } } }
+                        else { const auto& l = STICKER_LISTS[k->i]; if (room >= (size_t)l.n && !memcmp(buf + i, l.d, l.n * 4)) { if (!list[k->i]) { bool taken = false; for (auto x : list) taken |= x == at; if (!taken) { list[k->i] = at; found++; } } } }
+                    }
+                }
+            }
+        }
+        ms = GetTickCount() - t0;
+    }
+    bool ready(int p) const { return entry[p] && spots[p] && list[PARTS[p].list]; }
+    // Is everything for this part still what the game's files say? Checked right before each change, with the game's own values in place.
+    bool sound(int i) const {
+        const Part& p = PARTS[i]; const auto& l = STICKER_LISTS[p.list]; unsigned e[12], s[MAX_SPOTS * 10], d[22]; std::vector<unsigned> now(l.n);
+        if (!ready(i) || !peek(entry[i], e, 48) || e[0] != p.entry || e[1] || e[2] != p.preset || e[6] != l.group || (unsigned short)e[7] != chance[i]) return false;
+        if (!peek(spots[i], s, p.n * 40) || !isRun(s, p) || !peek(list[p.list], now.data(), l.n * 4) || memcmp(now.data(), l.d, l.n * 4)) return false;
+        for (int k = 0; k < DESIGN_N; k++) if (design[k] && (!peek(design[k], d, 88) || d[0] != DESIGNS[k].id || d[2] != (unsigned)DESIGNS[k].tex || d[3] != (unsigned)(DESIGNS[k].tex >> 32) || ((unsigned char*)d)[59] != DESIGNS[k].w || ((unsigned char*)d)[60] != DESIGNS[k].h)) return false;
+        return true;
+    }
+    void forget() { *this = Tables{}; }
+};
+
+// Everything a car wears now. A car can have well over 128 parts.
+inline std::vector<unsigned> partsOf(Vehicle v) { std::vector<unsigned> p(1024); const int n = getVehicleParts(v, p.data(), (int)p.size()); p.resize(n < 0 ? 0 : std::min<size_t>(n, p.size())); return p; }
+inline bool isBumper(unsigned part) { for (const Part& o : PARTS) if (o.part == part) return true; return false; }
+// Takes every bumper sticker part off.
+inline bool clearBumper(Vehicle v) { bool any = false; for (unsigned p : partsOf(v)) if (isBumper(p)) { removeVehiclePart(v, p); any = true; } return any; }
+
+// Puts picks into the game's tables and the part on the car. The tables stay changed until release(): the game reads them a moment after
+// the part goes on, so hold them about 2.5 s after the last put(). Then the car keeps its stickers and other cars get the usual ones.
+class Applier {
+    Tables& t; int held = -1; unsigned was[MAX_SPOTS][10]{}; bool touched[DESIGN_N]{}; bool ok = true; Vehicle car{}; bool adding = false; DWORD offAt = 0;
+public:
+    explicit Applier(Tables& tables) : t(tables) {}
+    int holding() const { return held; }
+    static bool inList(int part, int d) { const auto& l = STICKER_LISTS[PARTS[part].list]; return std::find(l.d, l.d + l.n, DESIGNS[d].id) != l.d + l.n; }
+    bool put(Vehicle v, int part, const Pick* pick) {
+        release(); if (!t.sound(part)) { lost = true; return false; }   // not what the files say: leave it alone, look again
+        const Part& p = PARTS[part]; if (!peek(t.spots[part], was, p.n * 40)) return false;
+        held = part; ok = true; bool used[5][4]{}; unsigned char code[DESIGN_N][2]; bool has[DESIGN_N]{}; std::vector<unsigned> chosen;
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < p.n; i++) {   // a shape number of its own for each design: first those that can keep theirs
+            const int d = pick[i].design; if (d < 0 || d >= DESIGN_N || !t.design[d] || !inList(part, d) || has[d]) continue; int w = DESIGNS[d].w, h = DESIGNS[d].h;
+            if (used[w][h]) { if (!pass) continue; bool got = false; for (int x = 0; x < 4 && !got; x++) for (int y = 0; y < 4 && !got; y++) if (!used[x][y]) { w = x; h = y; got = true; } if (!got) continue; }
+            used[w][h] = true; has[d] = true; code[d][0] = (unsigned char)w; code[d][1] = (unsigned char)h; chosen.push_back(DESIGNS[d].id);
+            if (w != DESIGNS[d].w || h != DESIGNS[d].h) { touched[d] = true; ok &= poke((char*)t.design[d] + 59, code[d], 2); }
+        }
+        const unsigned char none[2] = {4, 0};
+        for (int i = 0; i < p.n; i++) {
+            unsigned r[10]; memcpy(r, was[i], 40); const int d = pick[i].design; const bool on = d >= 0 && d < DESIGN_N && has[d]; memcpy((char*)r + 9, on ? code[d] : none, 2);
+            if (on) { float fx, fy; natural(DESIGNS[d], fx, fy); const float s = std::clamp(pick[i].size, .4f, 2.5f); r[3] = toHalf(fx / s) | toHalf(fy / s) << 16; r[4] = toHalf(fromHalf(r[4]) + pick[i].dx) | toHalf(fromHalf(r[4] >> 16) + pick[i].dy) << 16; }
+            ok &= poke(t.spots[part] + i * 10, r, 40);
+        }
+        const auto& l = STICKER_LISTS[p.list]; if (chosen.empty()) chosen.push_back(l.d[0]); std::vector<unsigned> now(l.n); for (int q = 0; q < l.n; q++) now[q] = chosen[q % chosen.size()]; ok &= poke(t.list[p.list], now.data(), l.n * 4);
+        const unsigned short always = 0; ok &= poke(t.entry[part] + 7, &always, 2);
+        if (clearBumper(v)) offAt = GetTickCount();
+        car = v; adding = ok; if (!ok) release(); return ok;
+    }
+    // Call every frame. Off and on again in one go changes nothing for the game, so the new part waits a moment. True: it went on now.
+    bool tick(bool now = false) { if (!adding || (!now && GetTickCount() - offAt < 250)) return false; adding = false; ok = addVehiclePart(car, PARTS[held].part) != FALSE; return true; }
+    bool worked() const { return ok; }
+    bool lost = false;   // the tables aren't where they were: search again
+    void release() {   // everything back as the game had it
+        adding = false; if (held < 0) return; const Part& p = PARTS[held]; const unsigned short usual = t.chance[held]; poke(t.entry[held] + 7, &usual, 2); poke(t.list[p.list], STICKER_LISTS[p.list].d, STICKER_LISTS[p.list].n * 4); poke(t.spots[held], was, p.n * 40);
+        for (int d = 0; d < DESIGN_N; d++) if (touched[d]) { const unsigned char s[2] = {DESIGNS[d].w, DESIGNS[d].h}; poke((char*)t.design[d] + 59, s, 2); touched[d] = false; } held = -1;
+    }
+    // How often a design's picture would fit across and up the bumper (bigger: smaller sticker), as the game's own spots have it.
+    static void natural(const Design& d, float& x, float& y) {
+        static const float T[4][4] = {{55, 32, 16, 16}, {54, 32, 16, 8}, {28, 28, 15, 15}, {25, 25, 14, 14}}; static const float RATIO[4] = {1, 2, 4, 8}; x = T[d.w][d.h]; y = x * RATIO[d.w];
+    }
+};

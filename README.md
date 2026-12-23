@@ -1,0 +1,73 @@
+# Bumper Stickers
+
+A [ViceHook](https://github.com/0x000NULL/vicehook) plugin for GTA VI story mode: put single bumper stickers on your
+car and choose what goes where. Everything it uses is already in the game; the mod adds no pictures.
+
+![The sticker menu on a Banshee with eight different bumper stickers](docs/screenshot.jpg)
+
+- 90 of the game's own designs: single stickers, pairs and small clusters.
+- 84 cars have bumper sticker spots, from 1 to 8 at a time, and most have two layouts to choose from.
+- Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
+- Your car keeps its stickers: they are saved and put back on when you get in.
+
+**Version 0.1.0, a first test version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+stays off. Not affiliated with Rockstar Games or Take-Two.
+
+## Use
+
+Press **F7** in your car, or next to the last one you drove, with the car standing still.
+
+| Key | Does |
+| --- | --- |
+| Up / Down | choose the layout or a spot |
+| Left / Right | change the sticker (or the layout) |
+| Tab | show all, singles, pairs or clusters |
+| R | a random sticker |
+| Del | empty the spot |
+| W A S D | move the sticker |
+| + / - | bigger, smaller |
+| Home | put it back where it was |
+| Q / E | turn the view |
+| Enter | keep |
+| Backspace | cancel |
+
+On a controller the d-pad moves and changes, A keeps, B cancels and the shoulder buttons turn the view. Opening the menu
+takes a keyboard.
+
+## Install
+
+Needs **ViceHook 0.12 or newer** in your layer's mods folder ([releases](https://github.com/0x000NULL/vicehook/releases)).
+
+- **With ViceHook's installer:** `install.bat -Mod path\to\bumper-stickers-0.1.0.zip`. `install.bat -RemoveMod bumper-stickers`
+  takes it out again.
+- **By hand:** copy `asi\BumperStickers.asi` from the zip into the mods folder, next to `ViceHook.dll`.
+- **If you use VISE:** copy it into VISE's `plugins` folder (next to `vise_core.dll`) instead.
+
+Your stickers are kept in `BumperStickers.txt` next to the plugin. The mod doesn't
+edit your save file; on a car you own, the game may save the sticker part itself, like any other part.
+
+## Good to know
+
+- The game gives no lasting name to a car, so the mod knows yours by its model and all its parts. A repaint or a few
+  upgrades should be fine (not tested yet); a complete rebuild may count as a new car.
+- The mod is ready a short while after the game loads (about 10 seconds in our tests), and says so.
+- Stickers other cars wear are left as they are.
+- Seen working in the game on the Sultan, Banshee and Buffalo. The other cars use the same tables but haven't been tried,
+  and neither has a controller.
+
+## How it works
+
+The car's sticker part names a layout and a list of designs. The mod finds those tables in memory, writes your choice into
+them for a few seconds while it puts the part on, and then puts the game's own values back. Details:
+[gta6-mod-research](https://github.com/DarthPotato/gta6-mod-research) (Car stickers).
+
+## Build
+
+`build.bat` (MSVC 2022 Build Tools, x64) builds `build\BumperStickers.asi`. `build-test.bat` runs the offline test: all
+165 layouts on made-up tables. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
+wrote ourselves.
+
+## License
+
+MIT (LICENSE). The ViceHook SDK in `sdk\` is MIT (`sdk/LICENSE-ViceHook`); its `natives.h` is adapted from the GTA VI
+NativeDB (CC BY 4.0), see `sdk/NOTICE-ViceHook.md`.
