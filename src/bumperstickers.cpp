@@ -225,7 +225,7 @@ void run() {
         note("BumperStickers: no sticker tables found, try %d", tries); if (tries == 4) { showNotification("Bumper Stickers: couldn't find the game's stickers. Off until you restart the game."); for (;;) WAIT(5000); }
         for (int i = 0; i < 20; i++) { WAIT(1000); if (InterlockedExchange(&toggle, 0)) begin(); } tables.forget();
     }
-    showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0;
+    showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0, rest = 700;
     int searches = 0;
     for (;; WAIT(0)) {
         if (applier.lost && found && !open_ && searches >= 3) applier.lost = false;   // not getting anywhere: leave it
@@ -235,7 +235,8 @@ void run() {
         if (applier.tick()) { m.change = GetTickCount(); note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); if (!applier.worked()) { showNotification("Bumper Stickers: the game didn't take the stickers on this car."); applier.release(); } }
         const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); if (open_ && !m.wait && applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release(); continue; } if (t && begin()) continue;
         if (applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release();
-        if (GetTickCount() - look < 700 || applier.holding() >= 0) continue; look = GetTickCount(); if (!cars.empty()) dressOne();
+        if (GetTickCount() - look < rest || applier.holding() >= 0) continue; const DWORD from = GetTickCount(); if (!cars.empty()) dressOne();
+        look = GetTickCount(); rest = (std::min)((std::max)(700ul, 2 * (look - from)), 3000ul);   // where natives are slow a look takes seconds: rest twice as long, or it would never stop
     }
 }
 // Before a plugin reload, and again (nothing left to do) when the plugin goes.
