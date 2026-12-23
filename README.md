@@ -69,7 +69,7 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 ## Changes
 
-- **0.1.1:** two identical cars you own no longer share stickers. The menu key works on German, French and other keyboards. No crash when
+- **0.1.1:** no more short stutters while it looks for your cars nearby. Two identical cars you own no longer share stickers. The menu key works on German, French and other keyboards. No crash when
   mods are reloaded while it's getting ready. Your saved stickers are never written over when their file couldn't be read. Works in folders
   with any letters in their name, and says so when a car can't be changed.
 
