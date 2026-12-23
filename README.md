@@ -48,7 +48,8 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 ## Good to know
 
-- The game gives no lasting name to a car, so the mod knows yours by its model and all its parts. A repaint or a few
+- The mod knows your car by its model and all its parts. (The game's save has an ID for each car you own, but the mod
+  doesn't read it yet.) A repaint or a few
   upgrades should be fine (not tested yet); a complete rebuild may count as a new car.
 - The mod is ready a short while after the game loads (about 10 seconds in our tests), and says so.
 - Stickers other cars wear are left as they are.
