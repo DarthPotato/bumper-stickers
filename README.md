@@ -81,7 +81,7 @@ wrote ourselves.
 
 ## Credits
 
-By DarthPotato, built with Claude (Anthropic's AI).
+By DarthPotato and Claude.
 
 ## License
 
