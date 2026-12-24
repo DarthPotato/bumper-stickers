@@ -10,7 +10,7 @@ car and choose what goes where. Everything it uses is already in the game; the m
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
 - Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
-**Version 0.1.1, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+**Version 0.1.2, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
@@ -42,7 +42,7 @@ character, F1 to F24, or a key code like `0xDC`.
 You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
 have ViceHook. Close the game first.
 
-**Easiest:** download [`bumper-stickers-0.1.1.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+**Easiest:** download [`bumper-stickers-0.1.2.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
 `install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
 
 **By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
@@ -60,7 +60,8 @@ edit your save file; on a car you own, the game may save the sticker part itself
 - A car you own is known by the game's own ID for it, so paint, wheels and upgrades don't matter. Any other car is known by
   its model and parts, and the mod keeps up with changes while you're near it.
 - If a paint job or a shop takes the stickers off, the mod puts them back. To get rid of them, empty the spots in the menu.
-- The mod is ready a short while after the game loads (about 10 seconds in our tests), and says so.
+- The mod is ready a short while after the game loads (about 10 to 20 seconds in our tests), and says so. The game sometimes moves its
+  sticker data while you play. The mod then looks for it again and opens the menu by itself when it has it.
 - Stickers other cars wear are left as they are. A stranger's car that is nearly the same as a saved one you don't own could be
   taken for it.
 - Install it in one place only. If a second copy is running, it stays off and says so.
@@ -69,6 +70,10 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 ## Changes
 
+- **0.1.2:** fixes the menu closing by itself, or doing nothing until you restarted the game. The game moves its sticker data while you
+  play, and the mod gave up on it. Now it notices, looks again as often as needed, tells you to wait and opens the menu by itself.
+  Damage to one design no longer blocks the others.
+  Reloading mods while it's still getting ready no longer leaves it off, and with the menu open the view no longer gets stuck.
 - **0.1.1:** no more short stutters while it looks for your cars nearby. Two identical cars you own no longer share stickers. The menu key works on German, French and other keyboards. No crash when
   mods are reloaded while it's getting ready. Your saved stickers are never written over when their file couldn't be read. Works in folders
   with any letters in their name, and says so when a car can't be changed.

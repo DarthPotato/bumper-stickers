@@ -52,14 +52,16 @@ struct Tables {
         ms = GetTickCount() - t0;
     }
     bool ready(int p) const { return entry[p] && spots[p] && list[PARTS[p].list]; }
-    // Is everything for this part still what the game's files say? Checked right before each change, with the game's own values in place.
-    bool sound(int i) const {
-        const Part& p = PARTS[i]; const auto& l = STICKER_LISTS[p.list]; unsigned e[12], s[MAX_SPOTS * 10], d[22]; std::vector<unsigned> now(l.n);
+    // Is everything for this part still what the game's files say? The game moves these tables now and then while it runs. Only with the
+    // game's own values in place (nothing held by an Applier). WHY: what isn't, for the log.
+    bool sound(int i, const char** why = nullptr) const {
+        const char* none; if (!why) why = &none; const Part& p = PARTS[i]; const auto& l = STICKER_LISTS[p.list]; unsigned e[12], s[MAX_SPOTS * 10]; std::vector<unsigned> now(l.n); *why = "layout";
         if (!ready(i) || !peek(entry[i], e, 48) || e[0] != p.entry || e[1] || e[2] != p.preset || e[6] != l.group || (unsigned short)e[7] != chance[i]) return false;
-        if (!peek(spots[i], s, p.n * 40) || !isRun(s, p) || !peek(list[p.list], now.data(), l.n * 4) || memcmp(now.data(), l.d, l.n * 4)) return false;
-        for (int k = 0; k < DESIGN_N; k++) if (design[k] && (!peek(design[k], d, 88) || d[0] != DESIGNS[k].id || d[2] != (unsigned)DESIGNS[k].tex || d[3] != (unsigned)(DESIGNS[k].tex >> 32) || ((unsigned char*)d)[59] != DESIGNS[k].w || ((unsigned char*)d)[60] != DESIGNS[k].h)) return false;
-        return true;
+        *why = "spots"; if (!peek(spots[i], s, p.n * 40) || !isRun(s, p)) return false;
+        *why = "sticker list"; return peek(list[p.list], now.data(), l.n * 4) && !memcmp(now.data(), l.d, l.n * 4);
     }
+    // The same for one design. A design that wasn't found is never shown or written to, so nothing is wrong with it.
+    bool soundDesign(int k) const { unsigned d[22]; return !design[k] || (peek(design[k], d, 88) && d[0] == DESIGNS[k].id && d[2] == (unsigned)DESIGNS[k].tex && d[3] == (unsigned)(DESIGNS[k].tex >> 32) && ((unsigned char*)d)[59] == DESIGNS[k].w && ((unsigned char*)d)[60] == DESIGNS[k].h); }
     void forget() { *this = Tables{}; }
 };
 
@@ -83,8 +85,9 @@ public:
     int holding() const { return held; }
     static bool inList(int part, int d) { const auto& l = STICKER_LISTS[PARTS[part].list]; return std::find(l.d, l.d + l.n, DESIGNS[d].id) != l.d + l.n; }
     bool put(Vehicle v, int part, const Pick* pick) {
-        release(); if (!t.sound(part)) { lost = true; return false; }   // not what the files say: leave it alone, look again
-        const Part& p = PARTS[part]; unsigned was[MAX_SPOTS][10]{}; if (!peek(t.spots[part], was, p.n * 40)) return false;
+        release(); const Part& p = PARTS[part]; bool good = t.sound(part, &why); for (int i = 0; i < p.n && good; i++) if (const int d = pick[i].design; d >= 0 && d < DESIGN_N && !t.soundDesign(d)) { good = false; why = "sticker"; }
+        if (!good) { lost = true; return false; }   // not what the files say: leave it alone, look again
+        unsigned was[MAX_SPOTS][10]{}; if (!peek(t.spots[part], was, p.n * 40)) return false;
         held = part; ok = true; bool used[5][4]{}; unsigned char code[DESIGN_N][2]; bool has[DESIGN_N]{}; std::vector<unsigned> chosen;
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < p.n; i++) {   // a shape number of its own for each design: first those that can keep theirs
             const int d = pick[i].design; if (d < 0 || d >= DESIGN_N || !t.design[d] || !inList(part, d) || has[d]) continue; int w = DESIGNS[d].w, h = DESIGNS[d].h;
@@ -107,7 +110,7 @@ public:
     // Call every frame. Off and on again in one go changes nothing for the game, so the new part waits a moment. True: it went on now.
     bool tick(bool now = false) { if (!adding || (!now && GetTickCount() - offAt < 250)) return false; adding = false; ok = addVehiclePart(car, PARTS[held].part) != FALSE; return true; }
     bool worked() const { return ok; }
-    bool lost = false;   // the tables aren't where they were: search again
+    bool lost = false; const char* why = "";   // the tables aren't where they were: search again; what was wrong
     void release() {   // everything back as the game had it. A place that no longer holds what was written there isn't ours any more: left alone
         adding = false; held = -1; std::vector<unsigned char> is;
         for (auto c = changes.rbegin(); c != changes.rend(); ++c) { is.resize(c->now.size()); if (peek(c->at, is.data(), is.size()) && is == c->now) poke(c->at, c->was.data(), c->was.size()); }

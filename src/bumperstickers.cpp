@@ -14,10 +14,14 @@ void note(const char* f, ...) { char s[400]; va_list a; va_start(a, f); vsnprint
 DWORD WINAPI finder(LPVOID) {
     tables.find(stop); if (stop) FreeLibraryAndExitThread(self, 0); int cars = 0; for (int i = 0; i < PART_N; i++) cars += tables.ready(i); int d = 0; for (auto x : tables.design) d += x != nullptr; note("BumperStickers: %d of %d tables in %lu ms: %d of %d bumper layouts, %d of %d stickers", tables.found, Tables::ALL, tables.ms, cars, PART_N, d, DESIGN_N); for (int i = 0; i < PART_N; i++) if (!tables.ready(i)) note("BumperStickers: missing model %08X part %08X: entry %d spots %d", PARTS[i].model, PARTS[i].part, tables.entry[i] != nullptr, tables.spots[i] != nullptr); InterlockedExchange(&found, 1); FreeLibraryAndExitThread(self, 0); }
 // The search, on a thread of its own that keeps this plugin in memory until it's done.
+HANDLE searcher = nullptr;
 bool search() {
+    if (searcher) CloseHandle(searcher); searcher = nullptr;
     HMODULE m; if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&finder), &m)) return false;
-    const HANDLE t = CreateThread(nullptr, 0, finder, nullptr, 0, nullptr); if (!t) { FreeLibrary(m); return false; } CloseHandle(t); return true;
+    const HANDLE t = CreateThread(nullptr, 0, finder, nullptr, 0, nullptr); if (!t) { FreeLibrary(m); return false; } searcher = t; return true;
 }
+// The search again, when the game has moved its tables. FAILS: searches since stickers last went on; each one makes the next wait longer.
+bool wanted = false; int fails = 0; DWORD searched = 0;   // wanted: the player waits for the menu, so it opens by itself after the search
 bool anyReady() { for (int i = 0; i < PART_N; i++) if (tables.ready(i)) return true; return false; }
 
 // ---- What each car wears. A car the player owns is known by the game's own id for it (carid.h), so nothing done to it matters. Any other
@@ -113,22 +117,29 @@ void aim(bool jump = false) {   // from behind, turned towards the chosen spot: 
     const float a = m.yaw * .0174533f, s = std::sin(a), c = std::cos(a), big = std::clamp(g_rear / 2.3f, 1.f, 1.5f), far_ = (m.row ? 1.55f : 2.2f) * big * big; const Vector3 on{-(g_half - .2f) * s, -g_rear + .55f * (1 - c), 0.f}, at{on.x - (m.row ? .3f : .4f) * c, on.y + (m.row ? .3f : .4f) * s, .02f}, off{at.x - far_ * s, at.y - far_ * c, .5f * big};   // the car to the right of the menu
     CAM::SET_CAM_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, off), FALSE); CAM::POINT_CAM_AT_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, at)); CAM::SET_CAM_ACTIVE(m.cam, TRUE); CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
 }
-bool begin() {
-    if (!found) { showNotification("Bumper Stickers: getting ready. Try again in a few seconds."); return false; }
+// The player asked for the menu, but the tables have to be found first. AGAIN: they were just searched for, so don't go round in circles.
+bool wait(const char* why, bool again) {
+    if (again) { showNotification("Bumper Stickers: the game's stickers for this car can't be found right now. Try again later."); return false; }
+    note("BumperStickers: menu: %s, searching first", why); applier.lost = wanted = true; showNotification("Bumper Stickers: getting ready, about 20 seconds. Stay at your car, the menu opens by itself."); return false;
+}
+bool begin(bool again = false) {
+    if (!found) { wanted = true; showNotification("Bumper Stickers: getting ready, about 20 seconds. Stay at your car, the menu opens by itself."); return false; }
     m = Menu{}; m.v = myCar(); if (!real(m.v)) { showNotification("Bumper Stickers: get in your car, or stand next to the last one you drove."); return false; }
     if (ENTITY::GET_ENTITY_SPEED(m.v) > 1.f) { showNotification("Bumper Stickers: stop the car first."); return false; }
     const unsigned model = ENTITY::GET_ENTITY_MODEL(m.v); for (int i = 0; i < PART_N; i++) if (PARTS[i].model == model && tables.ready(i)) m.layouts.push_back(i);
-    if (m.layouts.empty()) { note("BumperStickers: no layout for model %08X", model); showNotification("This car has no bumper sticker spots in the game."); return false; }
+    if (m.layouts.empty()) { note("BumperStickers: no layout for model %08X", model); if (std::any_of(std::begin(PARTS), std::end(PARTS), [&](const Part& p) { return p.model == model; })) return wait("this car's layout wasn't found", again); showNotification("This car has no bumper sticker spots in the game."); return false; }
+    if (applier.holding() < 0) {   // better now than in the middle of choosing. While a car is being dressed they were checked a moment ago
+        const char* why; for (int i : m.layouts) if (!tables.sound(i, &why)) return wait(why, again); for (int d = 0; d < DESIGN_N; d++) if (!tables.soundDesign(d)) return wait("sticker", again); }
     m.part = m.layouts[0]; const int c = carOf(m.v); if (c >= 0) { const int p = partIndex(cars[c].model, cars[c].part); for (int i = 0; i < (int)m.layouts.size(); i++) if (m.layouts[i] == p) { m.layout = i; m.part = m.partBefore = p; std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.pick); std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.before); } }
     for (unsigned p : partsOf(m.v)) if (partIndex(model, p) >= 0) m.stock = p;
     float lo = 9, hi = -9; for (int l : m.layouts) for (int i = 0; i < PARTS[l].n; i++) { const float x = fromHalf(SPOTS[PARTS[l].first + i].pos); lo = std::min(lo, x); hi = std::max(hi, x); } m.mid = (lo + hi) / 2;   // both layouts together go as far to the left as to the right
-    m.rng = GetTickCount() | 1; sortSpots(); for (auto& p : pressed) InterlockedExchange(&p, 0); m.cam = CAM::CREATE_CAMERA_WITH_PARAMS(0x19286A9u, ENTITY::GET_ENTITY_COORDS(m.v, TRUE), Vector3{}, 45.f, TRUE, 2); measure(); aim(true); if (m.partBefore >= 0 && !isOn(m.v)) { show(); m.touched = false; } open_ = true; return true;
+    m.rng = GetTickCount() | 1; sortSpots(); for (auto& p : pressed) InterlockedExchange(&p, 0); m.cam = CAM::CREATE_CAMERA_WITH_PARAMS(0x19286A9u, ENTITY::GET_ENTITY_COORDS(m.v, TRUE), Vector3{}, 45.f, TRUE, 2); m.row = m.layouts.size() < 2; measure(); aim(true); if (m.partBefore >= 0 && !isOn(m.v)) { show(); m.touched = false; } open_ = true; return true;
 }
 void end(bool keep) {
     open_ = false; const bool there = ENTITY::DOES_ENTITY_EXIST(m.v); bool any = false; for (auto& p : m.pick) any |= p.design >= 0;
     if (keep && there && !m.touched) { const int c = carOf(m.v); if (!m.wait) mark(m.v, true, m.part, c < 0 ? 0 : cars[c].key); } else if (keep && there) {
         bool put = true; if (!any) { applier.release(); clearBumper(m.v); } else if (m.wait) put = applier.put(m.v, m.part, m.pick);
-        if (!put) { note("BumperStickers: couldn't put the stickers on"); showNotification("Bumper Stickers: couldn't change this car. Try again in a few seconds."); mark(m.v, false, -1); }
+        if (!put) { note("BumperStickers: couldn't put the stickers on (%s)", applier.why); showNotification("Bumper Stickers: couldn't change this car. Try again in about 20 seconds."); mark(m.v, false, -1); }
         else {
             const int c = carOf(m.v); unsigned id = carId(m.v); if (c >= 0) { if (!id) id = cars[c].id; cars.erase(cars.begin() + c); } int key = 0; if (any) { Car n; n.model = PARTS[m.part].model; n.part = PARTS[m.part].part; std::copy(m.pick, m.pick + MAX_SPOTS, n.pick); n.looks = looksOf(m.v); n.id = id; n.key = key = ++lastKey; note("BumperStickers: car %08X saved, the game's id for it %08X", n.model, n.id); cars.push_back(n); } mark(m.v, true, m.part, key);
             showNotification(save() ? any ? "Stickers saved." : "Stickers removed." : "Bumper Stickers: couldn't write the save file, so they stay on until you close the game.");
@@ -162,7 +173,7 @@ void frame() {
         if (hit('A')) p.dx += .006f; if (hit('D')) p.dx -= .006f; if (hit('W')) p.dy += .0025f; if (hit('S')) p.dy -= .0025f; if (hit(VK_OEM_PLUS, VK_ADD)) p.size *= 1.12f; if (hit(VK_OEM_MINUS, VK_SUBTRACT)) p.size /= 1.12f; if (hit(VK_HOME)) { p.dx = p.dy = 0; p.size = 1; }
         p.dx = std::clamp(p.dx, -.2f, .2f); p.dy = std::clamp(p.dy, -.06f, .06f); p.size = std::clamp(p.size, .4f, 2.5f); if (memcmp(&p, &was, sizeof p)) show(); }
     else for (int k : {(int)'R', (int)'A', (int)'D', (int)'W', (int)'S', VK_DELETE, VK_HOME}) hit(k);
-    if (m.wait && GetTickCount() - m.change > 300) { m.wait = false; m.change = GetTickCount(); if (!applier.put(m.v, m.part, m.pick)) { note("BumperStickers: couldn't put the stickers on"); showNotification("Bumper Stickers: couldn't change this car."); end(false); return; } }
+    if (m.wait && GetTickCount() - m.change > 300) { m.wait = false; m.change = GetTickCount(); if (!applier.put(m.v, m.part, m.pick)) { note("BumperStickers: couldn't put the stickers on (%s)", applier.why); showNotification("Bumper Stickers: the game moved its stickers. Stay at your car, the menu opens again in about 20 seconds."); end(false); wanted = true; return; } }
     draw();
 }
 // The looks around run a little in each frame: how long one native takes differs a lot from one start of the game to the next (3 to 25 us
@@ -215,24 +226,36 @@ void dressOne() {
     learn(share);
 }
 HANDLE only = nullptr;
+// VISE refuses natives while a plugin is unloaded, so a reload with the menu open left the view stuck. The old copy leaves the camera here and
+// the new one puts the view back.
+const char* CAM_LEFT = "BUMPERSTICKERS_CAMERA";
+DWORD scriptThread = 0;
+void viewBack() {
+    char s[16]; const DWORD n = GetEnvironmentVariableA(CAM_LEFT, s, sizeof s); if (!n || n >= sizeof s) return; SetEnvironmentVariableA(CAM_LEFT, nullptr);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(atoi(s), FALSE); note("BumperStickers: reloaded with the menu open, view put back");
+}
 void run() {
+    scriptThread = GetCurrentThreadId(); viewBack();
     while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification("Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
     // Two copies (one in mods, one in VISE's plugins) would write over each other: only the first one runs.
     if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification("Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
     settings(); load(); WAIT(4000);
     for (int tries = 1;; tries++) {   // right after loading the tables may not be there yet
-        InterlockedExchange(&found, 0); if (search()) while (!found) WAIT(500); if (anyReady()) break;
-        note("BumperStickers: no sticker tables found, try %d", tries); if (tries == 4) { showNotification("Bumper Stickers: couldn't find the game's stickers. Off until you restart the game."); for (;;) WAIT(5000); }
+        InterlockedExchange(&found, 0); if (search()) while (!found) WAIT(500); if (anyReady()) { applier.lost = false; break; }
+        note("BumperStickers: no sticker tables found, try %d", tries); if (tries == 4) { showNotification("Bumper Stickers: couldn't find the game's stickers yet. It keeps looking."); applier.lost = true; fails = 4; searched = GetTickCount(); break; }
         for (int i = 0; i < 20; i++) { WAIT(1000); if (InterlockedExchange(&toggle, 0)) begin(); } tables.forget();
     }
-    showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str());  DWORD look = 0, rest = 700;
-    int searches = 0;
+    InterlockedExchange(&toggle, 0); if (!wanted && !applier.lost) showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str()); DWORD look = 0, rest = 700, checked = 0; int check = 0; bool waited = false;
     for (;; WAIT(0)) {
-        if (applier.lost && found && !open_ && searches >= 3) applier.lost = false;   // not getting anywhere: leave it
-        if (applier.lost && found && !open_) { applier.lost = false; searches++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); seen.clear(); if (!search()) { InterlockedExchange(&found, 1); applier.lost = true; } }
+        if (applier.lost && found && !open_ && (wanted || !fails || GetTickCount() - searched >= std::min(30000ul << std::min(fails, 5), 600000ul))) {   // at once, then after 1, 2, 4, 8, 10 minutes, or when the player asks
+            applier.release(); applier.lost = false; fails++; note("BumperStickers: the tables have moved, searching again"); InterlockedExchange(&found, 0); tables.forget(); seen.clear(); if (!search()) { InterlockedExchange(&found, 1); applier.lost = true; wanted = false; } searched = GetTickCount(); waited = true; }
         if (!found) { if (InterlockedExchange(&toggle, 0)) begin(); continue; }
+        if (waited) { waited = false; searched = GetTickCount(); if (!anyReady()) applier.lost = true; }
+        if (wanted) { wanted = false; InterlockedExchange(&toggle, 0); if (begin(true)) continue; }
         owned.tick(carid::heap());
-        if (applier.tick()) { m.change = GetTickCount(); note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); if (!applier.worked()) { showNotification("Bumper Stickers: the game didn't take the stickers on this car."); applier.release(); } }
+        if (!applier.lost && applier.holding() < 0 && !open_ && GetTickCount() - checked > 500) {   // moved while nobody was looking? Everything once in about 20 seconds, so the menu seldom has to wait
+            checked = GetTickCount(); const char* why = "sticker"; bool good = true; for (int i = 0; i < 4 && good; i++) { check = (check + 1) % PART_N; if (!check) fails = 0; good = (!tables.ready(check) || tables.sound(check, &why)); if (good && check < DESIGN_N && !tables.soundDesign(check)) { good = false; why = "sticker"; } } if (!good) { note("BumperStickers: moved: %s", why); applier.lost = true; } }
+        if (applier.tick()) { m.change = GetTickCount(); if (applier.worked()) fails = 0; note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); if (!applier.worked()) { showNotification("Bumper Stickers: the game didn't take the stickers on this car."); applier.release(); } }
         const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); if (open_ && !m.wait && applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release(); continue; } if (t && begin()) continue;
         if (applier.holding() >= 0 && GetTickCount() - m.change > 2600) applier.release();
         if (GetTickCount() - look < rest || applier.holding() >= 0) continue; const DWORD from = GetTickCount(); if (!cars.empty()) dressOne();
@@ -243,7 +266,10 @@ void run() {
 void leave() {
     InterlockedExchange(&stop, 1); applier.release(); if (only) CloseHandle(only); only = nullptr; keyboardHandlerUnregister(keys); scriptUnregister(self);
 }
-void unloading() { if (open_) { open_ = false; CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE); } leave(); }
+void unloading() { if (open_) { open_ = false; if (GetCurrentThreadId() == scriptThread) { CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE); } else SetEnvironmentVariableA(CAM_LEFT, std::to_string(m.cam).c_str()); } leave();
+    // A reload loads the plugin again at once. While the search still holds this copy, Windows gives that same copy back and the new one
+    // never starts. The search stops within a few ms. (Never wait for it in DllMain: its end needs the lock that DllMain holds.)
+    if (searcher) { WaitForSingleObject(searcher, 1000); CloseHandle(searcher); searcher = nullptr; } }
 }
 BOOL WINAPI DllMain(HMODULE h, DWORD why, LPVOID) {
     if (why == DLL_PROCESS_ATTACH) { self = h; files::init(h); if (files::g_name.empty()) files::g_name = L"BumperStickers"; unloadHandlerRegister(h, unloading); scriptRegister(h, run); keyboardHandlerRegister(keys); }

@@ -4,7 +4,7 @@ A ViceHook plugin that lets the player choose each rear bumper sticker on a car,
 It adds no files to the game: it changes the game's own sticker tables in memory for about 2.6 seconds.
 
 What players see (keys, install, limits) is in [README.md](README.md). This file is for whoever changes the code.
-State described: 0.1.1, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
+State described: 0.1.2, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
 
 ## Source files
 
@@ -42,9 +42,14 @@ There are no fixed addresses for these. A thread of its own reads all committed,
 `data.h`, then compares the fields around each hit. All 422 found is the full score: 165 placements, 165 spot runs, 90 designs, 2 lists.
 The log says how many were found and how long it took (about 10 to 15 seconds).
 
-- No layout usable: it tries again after 20 seconds, four times in all. Right after loading the tables may not be there yet.
-- `Tables::sound` compares everything with `data.h` again before every change. On a mismatch nothing is written, and the
-  tables are searched again, up to three times.
+- **The game moves these tables while it runs.** Seen on VODKA: an address found at the start is dead later in the same session.
+  Up to 0.1.1 that closed the menu, and after three searches the mod did nothing until a restart.
+- So before every change `Tables::sound` compares the layout, its spots and its list with `data.h`, and `soundDesign` each chosen
+  design. On a mismatch nothing is written and the tables are searched again.
+- There is no limit on searches, only a growing wait: at once, then 1, 2, 4, 8 and 10 minutes. When the player asks for the menu it
+  searches right away. A save that worked, or a look in which everything was right, resets the wait.
+- While idle it checks four tables every half second, so it usually notices before the player does.
+- If the menu was wanted, it opens by itself after the search (`wanted`).
 
 ### Putting stickers on (`Applier`)
 
@@ -87,6 +92,10 @@ plugin rests at least 0.7 s, or twice as long as the look took, at most 3 s.
 
 Everything runs on ViceHook's script thread except `Tables::find`. That thread holds a reference to the plugin's module
 (`GetModuleHandleEx`, then `FreeLibraryAndExitThread`), so a plugin reload can't unload the code under it. `stop` ends it early.
+`unloading` then waits for it: while it holds the module, Windows gives a reload the old copy back, and `DllMain` doesn't run again
+(seen in game on VISE 0.9.9: no stickers until the next reload). Never wait for it in `DllMain`.
+VISE refuses natives in `unloading`, so with the menu open the camera stayed where it was (seen in game). The old copy now leaves the camera's
+number in an environment variable of the game's process, and `viewBack` in the new copy puts the view back.
 `unloading` runs before a reload: it closes the camera and gives the tables back while the plugin's script still exists.
 
 ## Build
@@ -156,9 +165,12 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 
 - Seen working on the Sultan, Banshee, Buffalo and Reclaimer. The other 80 models: unverified.
 - The menu with a real controller: unverified. Opening it takes a keyboard.
+- 0.1.2: the game moved its tables in two game runs (VODKA and larp-more-better) and the mod found them again within the search time.
 - The last change before the 0.1.1 release (the longer rest after a look, commit f7ee232) had only offline tests. Later game runs of
   the released build aren't written down in detail.
-- 0.1.1 was tested on VODKA. On larp-more-better the detailed tests were done with 0.1.0.
+- 0.1.2 was tested on VODKA with VISE 0.9.9: menu, two spots, saving, four reloads, one of them during the search. On larp-more-better with
+  VISE 0.9.9: starts, finds everything, recovers from a move. The menu there was last used with 0.1.0. Not tried in game: 0.1.2 under
+  ViceHook itself, without VISE.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
 - When the ID record appears after a load, and whether a car that isn't registered ever has one: unknown.
 - A stranger's car that is 90 % like a saved one without an ID can be taken for it.

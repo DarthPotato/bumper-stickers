@@ -22,6 +22,11 @@ int main() {
         a.release(); assert(heap == before); tested++; }
     Pick none[MAX_SPOTS]; assert(a.put(Vehicle{}, 0, none)); a.release(); assert(heap == before);
     assert(a.put(Vehicle{}, 0, none)); t.entry[0][7] = 0x12345678; const unsigned theirs = t.entry[0][7]; a.release(); assert(t.entry[0][7] == theirs); t.entry[0][7] = before[e[0] + 7]; assert(heap == before);   // somebody else wrote there since: left alone, the rest put back
-    for (unsigned* x : {t.spots[0] + 3, t.entry[0] + 2, t.list[PARTS[0].list] + 5, t.design[7] + 2}) { *x ^= 1; const auto wrong = heap; a.lost = false; assert(!a.put(Vehicle{}, 0, none) && a.lost && heap == wrong); *x ^= 1; }   // anything unexpected: nothing written
+    int used = -1; for (int d = 0; d < DESIGN_N && used < 0; d++) if (Applier::inList(0, d)) used = d; const int other = (used + 1) % DESIGN_N; Pick one[MAX_SPOTS]; one[0].design = used;
+    for (unsigned* x : {t.spots[0] + 3, t.entry[0] + 2, t.list[PARTS[0].list] + 5, t.design[used] + 2}) { *x ^= 1; const auto wrong = heap; a.lost = false; assert(!a.put(Vehicle{}, 0, one) && a.lost && *a.why && heap == wrong); *x ^= 1; }   // anything unexpected: nothing written
+    { unsigned* x = t.design[other] + 2; *x ^= 1; const auto odd = heap; a.lost = false; assert(!t.soundDesign(other) && a.put(Vehicle{}, 0, one) && !a.lost); a.release(); assert(heap == odd); *x ^= 1; }   // another sticker's entry doesn't matter
+    { std::vector<unsigned> moved = heap; for (auto& x : heap) x = 0xCDCDCDCD; const auto junk = heap; a.lost = false; assert(!t.sound(0) && !a.put(Vehicle{}, 0, one) && a.lost && heap == junk); t.forget(); a.lost = false; t.find(go); assert(t.found == Tables::ALL && (t.spots[0] < heap.data() || t.spots[0] >= heap.data() + heap.size()));   // the game moved them all: refused, found again in a copy, and it works there
+      const auto there = moved, first = before; on = 0; assert(a.put(Vehicle{}, 0, one) && a.tick(true) && a.worked() && on == PARTS[0].part); a.release(); assert(moved == there && before == first && heap == junk); heap = moved; for (auto& x : moved) x = 0; t.forget(); }
+    { t.find(go); assert(t.found == Tables::ALL && t.sound(0)); }
     assert(heap == before); { std::vector<unsigned> copy = heap; t.forget(); for (auto& x : heap) x = 0; t.find(go); assert(t.found == Tables::ALL && t.sound(0)); heap = copy; } printf("PASS: %d layouts, every spot gets its own sticker, memory put back\n", tested);
 }
