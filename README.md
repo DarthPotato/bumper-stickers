@@ -81,6 +81,8 @@ them for a few seconds while it puts the part on, and then puts the game's own v
 
 ## Build
 
+Working on the code? Read [DEVELOPMENT.md](DEVELOPMENT.md) first.
+
 `build.bat` (MSVC 2022 Build Tools, x64) builds `build\BumperStickers.asi`. `build-test.bat` runs the offline tests: all
 165 layouts on made-up tables, and the car ID lookup on made-up memory. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
 wrote ourselves.

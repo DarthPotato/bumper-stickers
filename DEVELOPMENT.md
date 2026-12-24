@@ -1,0 +1,197 @@
+# Developing Bumper Stickers
+
+A ViceHook plugin that lets the player choose each rear bumper sticker on a car, live, and puts them back on later.
+It adds no files to the game: it changes the game's own sticker tables in memory for about 2.6 seconds.
+
+What players see (keys, install, limits) is in [README.md](README.md). This file is for whoever changes the code.
+State described: 0.1.1, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
+
+## Source files
+
+| File | What it does |
+| --- | --- |
+| `src/bumperstickers.cpp` | The plugin: script loop, menu, camera, keys, settings, save file, finding saved cars nearby |
+| `src/stickers.h` | `Tables`: finds the game's tables and checks them. `Applier`: writes the choice, adds the part, puts everything back |
+| `src/carid.h` | Reads the game's own ID of a car the player owns. Read only |
+| `src/files.h` | The plugin's files next to the `.asi`, with wide paths |
+| `src/data.h` | Generated: 90 designs, 2 design lists, 610 spots, 165 layouts on 84 car models |
+| `tools/gen.py`, `tools/names.txt` | Make `data.h`. The design names are ours |
+| `tools/test_core.cpp`, `tools/test_carid.cpp` | Offline tests |
+| `sdk/` | ViceHook SDK (header, natives, import library) with its licences |
+
+## How it works
+
+### The game's data
+
+A bumper sticker set is an ordinary vehicle part in slot 0xE9E16D84 (`stickers_bumper_rear`). The part names a *placement*,
+which names a *layout* (the spots) and a *list* of designs. All of it stays in memory as plain tables of u32:
+
+- **Placement, 48 bytes:** `[0]` name, `[1]` 0, `[2]` layout preset, `[6]` list. The low half of `[7]` is a half float: the chance
+  that a spot stays empty (0.25 in most).
+- **Spot, 40 bytes:** `[0]` name, `[1]` tag, `[2]` bytes `3, width class, height class, flag`, `[3]` size and `[4]` position, two
+  half floats each. A bigger size number is a smaller sticker.
+- **Design, 88 bytes:** `[0]` name, `[2..3]` the texture's 64-bit name. Bytes 59 and 60 are its width and height class.
+- **List:** an array of design names, 70 or 61 long.
+
+A spot only shows a design with the same two shape classes.
+
+### Finding the tables (`Tables::find`)
+
+There are no fixed addresses for these. A thread of its own reads all committed, writable, non-image memory in 4 MB pieces with
+`ReadProcessMemory` (a page that disappears meanwhile is a failed read, not a crash). It looks for the known names from
+`data.h`, then compares the fields around each hit. All 422 found is the full score: 165 placements, 165 spot runs, 90 designs, 2 lists.
+The log says how many were found and how long it took (about 10 to 15 seconds).
+
+- No layout usable: it tries again after 20 seconds, four times in all. Right after loading the tables may not be there yet.
+- `Tables::sound` compares everything with `data.h` again before every change. On a mismatch nothing is written, and the
+  tables are searched again, up to three times.
+
+### Putting stickers on (`Applier`)
+
+1. `put` gives every chosen design its own pair of shape classes and gives its spot the same pair. That is how any design fits any
+   spot. Empty spots get class (4,0), which no design has.
+2. It writes size and position, fills the list with only the chosen designs, and sets the chance to 0.
+3. It takes the old sticker part off. `tick` adds the new part 250 ms later. Removed and added in one go, the game changes nothing.
+4. The tables stay changed for 2.6 seconds, because the game reads them a moment after the part goes on. After 0.4 s the usual
+   stickers often came back; 2.2 s was enough in our tests.
+5. `release` puts the old values back, newest first. A place that no longer holds what we wrote is left alone.
+
+Only one car can be done at a time, since the tables are shared. Another car that gets its stickers in those seconds would read
+the changed tables too. That follows from the method; we haven't seen it.
+
+### Knowing a car
+
+- **Owned cars:** the game's scripts keep a record with the car's 16-byte entity handle. The ID is 76 bytes before the handle and
+  the model 72 bytes after it. The records are in a 16 MB block. `carid.h` takes its address from the instruction at game base +
+  0x4BEAAB5 (`sub rax, [rip+x]`, checked before use). The block is garbage collected and has holes, so records are looked up again
+  and holes are skipped. The handle changes when the car is streamed out and back. The ID doesn't.
+- `carid::Finder` spreads that search: 128 KB a frame, up to four cars in one pass. `carId()` does it all at once and is only used
+  when the menu opens and saves.
+- **Other cars:** same model, and at least 90 % of the other parts the same. Two random cars of a model shared 60 to 75 %. Two owned
+  cars never match by looks.
+
+### The script loop (`run`)
+
+It waits for the player and a faded-in screen, checks the game build, and takes a mutex named after the process, so a second
+copy stays off. Then come settings, save file and search. After that, each frame:
+
+- `Finder::tick`, `Applier::tick`, and the menu if it is open.
+- `dressOne`: looks at cars within 70 m and puts saved stickers back on one car. The player's own car goes first. Cars
+  beyond 90 m are forgotten and looked at again on the way back. A car that didn't match is tried again after 5, 15, then 40 s.
+- `learn`, every 4 s: keeps the saved looks up to date, and notices when a shop took the stickers off.
+
+`Share` limits the looking around to 0.15 ms a frame, by time and not by count, and then waits for the next frame. After a look the
+plugin rests at least 0.7 s, or twice as long as the look took, at most 3 s.
+
+### Threads
+
+Everything runs on ViceHook's script thread except `Tables::find`. That thread holds a reference to the plugin's module
+(`GetModuleHandleEx`, then `FreeLibraryAndExitThread`), so a plugin reload can't unload the code under it. `stop` ends it early.
+`unloading` runs before a reload: it closes the camera and gives the tables back while the plugin's script still exists.
+
+## Build
+
+`build.bat` needs MSVC 2022 Build Tools (x64). The path to `vcvars64.bat` is written in both `.bat` files; change it if yours is
+elsewhere. Output: `build\BumperStickers.asi`, with the C runtime linked in. `build\` is ignored by git.
+
+`data.h` only changes with a new game version. `tools/gen.py <vicerpf.exe> <work folder>` (Python 3, run from the repo folder) reads unpacked
+game XML plus `menu.json` (designs, lists) and `spots.json` (layouts, cars). **The scripts that made those two JSON files are not
+in this repo**, so a new game version means writing that step again. Read `gen.py` for the fields it needs.
+
+## Tests
+
+`build-test.bat` builds and runs both. No game needed.
+
+- **test_core:** all 165 layouts on made-up tables. Each spot gets its own design, memory is the same afterwards, values changed by
+  someone else are left alone, and unexpected tables are never written to. It uses `assert`, so never build it with `NDEBUG`.
+- **test_carid:** a made-up 16 MB block with holes. Records at every piece edge, lookalikes, several cars at once, and times.
+
+In the game, on a copy of a save, before a release:
+
+1. `ViceHook.log` says 422 of 422 tables, and the "ready" message names the right key.
+2. Open the menu in the car, and standing next to it. Change every spot, move, resize, random, empty, other layout, both ends of the view.
+3. Cancel: the car has what it had before. Keep: "Stickers saved."
+4. Restart the game: the stickers go back on, and the log line says `known by its id` for an owned car.
+5. Drive or teleport over a kilometre away and come back. Then respray the car. The stickers return both times.
+6. Remove all stickers, restart: they stay off.
+7. Reload the plugins (Insert), once with the menu open. No crash, and the camera is back to normal.
+8. Other cars nearby still have the game's usual stickers.
+9. Frame time: `getPluginTime`, shown on ViceMenu's Mods page. Look at the highest frame too, over several game starts.
+
+ViceHook's own pipe (`[pipe] on=1` in its settings) can send keys to plugins, which helps to run this without a person.
+
+## Files it writes
+
+All next to the `.asi`, named after it. Wide paths, because a folder name outside the PC's code page broke the first version.
+
+- **`BumperStickers.ini`:** section `[BumperStickers]`, `key=`. Read once at the start, made if missing. One character, F1 to F24, or
+  a code like `0xDC`. Without a `\` key of its own, the keyboard's key with scan code 0x2B is used.
+- **`BumperStickers.txt`:** one car a line, all numbers hex except the spot, size and moves:
+  `car MODEL PART s SPOT DESIGN SIZE DX DY ... id ID p PART p PART ...`. `id` only for owned cars. `p` are the car's other parts.
+- The file is written to `BumperStickers.txt.new` first, then swapped in. If the old one exists but couldn't be read, it is never
+  written over. Keep both rules.
+- Log lines go to `ViceHook.log` and start with `BumperStickers:`. They don't include the plugin's version.
+
+The plugin never edits a save. The sticker part itself may be saved by the game with an owned car, like any part.
+
+## Launchers and script hosts
+
+- **ViceHook 0.12 or newer** is what we declare. All the exports it imports are linked directly, not looked up.
+- **VISE** loads it through its ViceHook bridge. There `worldGetAll` returned -1 (0.9.7), so cars are listed with an itemset and
+  `_GET_ENTITIES_NEAR_POINT`.
+- **Installed twice** (a `mods` folder and VISE's `plugins`): the mutex keeps the second one off.
+- **Keys:** launchers and Kerosene use every F key, so the menu is on `\`. F7 was first person in larp and VODKA.
+- **Controller:** pad buttons reach the key handler as `VK_GAMEPAD_*`. On VISE, `blockGameInput(VH_BLOCK_PAD_NAV)` takes A, B and
+  the d-pad from the pad itself, so don't read the pad directly while the menu is open.
+- The plugin has no page in ViceMenu or Kerosene. Its menu is drawn with ViceHook's `drawRect` and `drawText`.
+
+## Speed
+
+Measured in game: 0.03 ms a frame once the cars nearby are known. 0.45 ms in one slow start with the menu open.
+
+The price of a native changes with every start of the game: under ViceHook 0.31 about 1 to 28 microseconds each. So never loop over
+all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, a visible stutter.
+
+## Known limits and what was never tested
+
+- Seen working on the Sultan, Banshee, Buffalo and Reclaimer. The other 80 models: unverified.
+- The menu with a real controller: unverified. Opening it takes a keyboard.
+- The last change before the 0.1.1 release (the longer rest after a look, commit f7ee232) had only offline tests. Later game runs of
+  the released build aren't written down in detail.
+- 0.1.1 was tested on VODKA. On larp-more-better the detailed tests were done with 0.1.0.
+- On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
+- When the ID record appears after a load, and whether a car that isn't registered ever has one: unknown.
+- A stranger's car that is 90 % like a saved one without an ID can be taken for it.
+
+## Traps: these crashed or failed
+
+- **Made-up shape classes crash the game** when the part goes on (250 and 100 did). Stay within 0-4 for width and 0-3 for height.
+- **`GET_CLOSEST_VEHICLE` crashed the game.** Use the itemset search.
+- **`GET_MODEL_DIMENSIONS`** needs the 64-bit model key and two 16-byte aligned vectors. With the 32-bit hash it writes nothing.
+  Unaligned buffers would crash, because it uses aligned moves.
+- **A car can have about 150 parts.** With room for 128 the old sticker part was missed, never came off, and nothing changed.
+- **`addVehiclePart` can say TRUE for a refused part** (seen in another sticker slot). Read the parts back when in doubt.
+- Don't write to the tables without `sound`, and don't skip `release` on any way out.
+
+## Release steps
+
+1. Change the version in `README.md`: the version line, the zip's name in the install text, and Changes. The code has no version number.
+2. Run `build-test.bat`, `build.bat`, then the game checklist.
+3. Package. The maintainer's packaging script writes `bumper-stickers-<version>.zip` and a `.sha256`, and refuses a plugin that has a
+   private path in it. The zip holds only `vicemod.json` and `asi/BumperStickers.asi`. ViceHook's installer accepts nothing
+   besides `vicemod.json`, `asi/`, `scripts/<id>/` and `data/`.
+4. `vicemod.json`: `id` bumper-stickers, `name`, `version`, `author`, `game_build` 1.0.2.1, `needs.vicehook` 0.12.0.
+5. Check that the `.asi` in the zip is the one you tested. Tag `v<version>` and attach the zip and the `.sha256` to the release.
+6. Never commit game files, saves, logs, `BumperStickers.txt` or private paths. The maintainer decides when to push and release.
+
+This repo is the source. Older working copies elsewhere, with a copy script that strips test code, are behind it: don't copy from them.
+
+## Dropped ideas
+
+- **Single designs as parts:** the game refused all 40 tried. They only work through a layout.
+- **The small rear-window stickers** (slot 0x12E67559): 14 of 14 parts refused.
+- **Full wraps and themed packs:** they work as parts, but the goal is small stickers one by one.
+- **Favourites, and copying stickers from another car:** planned at first, never built.
+
+The game's data in more detail: [gta6-mod-research](https://github.com/DarthPotato/gta6-mod-research), "Car stickers", "Owned cars" and
+"What a native call costs a plugin".
