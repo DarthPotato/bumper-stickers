@@ -169,7 +169,8 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 - The last change before the 0.1.1 release (the longer rest after a look, commit f7ee232) had only offline tests. Later game runs of
   the released build aren't written down in detail.
 - 0.1.2 was tested on VODKA with VISE 0.9.9: menu, two spots, saving, four reloads, one of them during the search. On larp-more-better with
-  VISE 0.9.9: starts, finds everything, recovers from a move. The menu there was last used with 0.1.0. Not tried in game: 0.1.2 under
+  VISE 0.9.9: starts, finds everything, recovers from a move, the menu opens and a reload with it open puts the camera back. Placing and
+  saving stickers there was last tried with 0.1.0. Not tried in game: 0.1.2 under
   ViceHook itself, without VISE.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
 - When the ID record appears after a load, and whether a car that isn't registered ever has one: unknown.
