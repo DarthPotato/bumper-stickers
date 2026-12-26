@@ -3,6 +3,7 @@
 #include "natives.h"
 #include "carid.h"
 #include "files.h"
+#include "page.h"
 #include <cstdarg>
 #include <cstdio>
 #include <string>
@@ -80,8 +81,10 @@ void settings() {
 }
 
 // ---- The menu
-volatile LONG toggle = 0; volatile LONG pressed[256]; volatile bool open_ = false;
-void keys(DWORD k, WORD, BYTE, BOOL, BOOL alt, BOOL before, BOOL up) { if (up || alt || k > 255) return; if ((int)k == keyOpen && !before) InterlockedExchange(&toggle, 1); else if (open_) InterlockedIncrement(&pressed[k]); }
+volatile LONG toggle = 0; volatile LONG pressed[256]; volatile bool open_ = false, pad = false;   // pad: the last press was a controller's
+
+bool ends(DWORD k) { return k == VK_BACK || k == VK_ESCAPE || k == VK_RETURN || k == VK_GAMEPAD_A || k == VK_GAMEPAD_B; }   // held, it doesn't count: it may still be down from closing the menu before this one
+void keys(DWORD k, WORD, BYTE, BOOL, BOOL alt, BOOL before, BOOL up) { if (up || alt || k > 255) return; pad = k >= VK_GAMEPAD_A && k <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT; if ((int)k == keyOpen && !before) InterlockedExchange(&toggle, 1); else if (open_ && !(before && ends(k))) InterlockedIncrement(&pressed[k]); }
 bool hit(int k) { return InterlockedExchange(&pressed[k], 0) > 0; }
 bool hit(int a, int b) { const bool x = hit(a), y = hit(b); return x || y; }
 // The cars looked at already: on (their stickers are on) or not one of the player's. One that isn't is looked at again now and then,
@@ -160,7 +163,8 @@ void draw() {
     char s[160]; for (int r = 0; r <= n; r++) { const float t = y + .062f + h * r; if (r == m.row) drawRect(x + .004f, t - .003f, w - .008f, h - .002f, 0xFF4F9A50); const char* left; char l[32];
         if (!r) { left = "Layout"; sprintf_s(s, "< %d of %d >", m.layout + 1, (int)m.layouts.size()); } else { sprintf_s(l, "Spot %d", r); left = l; const Pick& p = m.pick[m.order[r - 1]]; const char* name = p.design < 0 ? "empty" : DESIGNS[p.design].name; sprintf_s(s, strlen(name) > 41 ? "< %.39s... >" : "< %s >", name); }
         drawText(left, x + .012f, t + .004f, .021f, 0xC9D2E0FF, 0); drawText(s, x + w - .012f, t + .004f, .021f, 0xFFFFFFFF, 2); }
-    const float t = y + .070f + h * (n + 1); static const char* F[] = {"all", "singles", "pairs", "clusters"}; sprintf_s(s, "Left / Right: sticker     Tab: show %s     R: random     Del: empty", F[m.filter]); drawText(s, x + .012f, t, .017f, 0xAAB4C4FF, 0);
+    const float t = y + .070f + h * (n + 1); if (pad) { drawText("D-pad: choose a spot, change its sticker     LB / RB: turn the view", x + .012f, t, .017f, 0xAAB4C4FF, 0); drawText("A: keep     B: cancel     A keyboard can also move and resize them", x + .012f, t + .028f, .017f, 0xAAB4C4FF, 0); return; }
+    static const char* F[] = {"all", "singles", "pairs", "clusters"}; sprintf_s(s, "Left / Right: sticker     Tab: show %s     R: random     Del: empty", F[m.filter]); drawText(s, x + .012f, t, .017f, 0xAAB4C4FF, 0);
     drawText("W A S D: move     + / -: size     Home: put back", x + .012f, t + .028f, .017f, 0xAAB4C4FF, 0); drawText("Q / E: turn the view     Enter: keep     Backspace: cancel", x + .012f, t + .056f, .017f, 0xAAB4C4FF, 0);
 }
 void frame() {
@@ -225,7 +229,7 @@ void dressOne() {
     }
     learn(share);
 }
-HANDLE only = nullptr;
+HANDLE only = nullptr; const char* off = nullptr;   // off: why the mod does nothing
 // VISE refuses natives while a plugin is unloaded, so a reload with the menu open left the view stuck. The old copy leaves the camera here and
 // the new one puts the view back.
 const char* CAM_LEFT = "BUMPERSTICKERS_CAMERA";
@@ -235,10 +239,10 @@ void viewBack() {
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(atoi(s), FALSE); note("BumperStickers: reloaded with the menu open, view put back");
 }
 void run() {
-    scriptThread = GetCurrentThreadId(); viewBack();
-    while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification("Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
+    scriptThread = GetCurrentThreadId(); note("BumperStickers: version " PAGE_VERSION ", ViceMenu page: %s", page::add(self) ? "added" : "not in this ViceHook"); viewBack();
+    while (!PLAYER::IS_PLAYER_PLAYING(0) || !CAM::IS_SCREEN_FADED_IN()) WAIT(500); if (getGameVersion() != BUILD) { showNotification(off = "Bumper Stickers: made for game version 1.0.2.1 only. Off."); note("BumperStickers: wrong game build"); for (;;) WAIT(5000); }
     // Two copies (one in mods, one in VISE's plugins) would write over each other: only the first one runs.
-    if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification("Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
+    if (char n[64]; sprintf_s(n, "BumperStickers-%lu", GetCurrentProcessId()) > 0) { only = CreateMutexA(nullptr, FALSE, n); if (only && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(only); only = nullptr; note("BumperStickers: installed twice, this copy stays off"); showNotification(off = "Bumper Stickers is installed twice. Remove one copy."); for (;;) WAIT(5000); } }
     settings(); load(); WAIT(4000);
     for (int tries = 1;; tries++) {   // right after loading the tables may not be there yet
         InterlockedExchange(&found, 0); if (search()) while (!found) WAIT(500); if (anyReady()) { applier.lost = false; break; }
@@ -269,7 +273,11 @@ void leave() {
 void unloading() { if (open_) { open_ = false; if (GetCurrentThreadId() == scriptThread) { CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE); } else SetEnvironmentVariableA(CAM_LEFT, std::to_string(m.cam).c_str()); } leave();
     // A reload loads the plugin again at once. While the search still holds this copy, Windows gives that same copy back and the new one
     // never starts. The search stops within a few ms. (Never wait for it in DllMain: its end needs the lock that DllMain holds.)
-    if (searcher) { WaitForSingleObject(searcher, 1000); CloseHandle(searcher); searcher = nullptr; } }
+    page::leave(); if (searcher) { WaitForSingleObject(searcher, 1000); CloseHandle(searcher); searcher = nullptr; } }
+}
+// The button in ViceMenu or Kerosene. While the tables are searched for, the menu opens by itself afterwards.
+void page::opened() {
+    if (off) showNotification(off); else if (open_) return; else if (found) InterlockedExchange(&toggle, 1); else { wanted = true; showNotification("Bumper Stickers: getting ready, about 20 seconds. Stay at your car, the menu opens by itself."); }
 }
 BOOL WINAPI DllMain(HMODULE h, DWORD why, LPVOID) {
     if (why == DLL_PROCESS_ATTACH) { self = h; files::init(h); if (files::g_name.empty()) files::g_name = L"BumperStickers"; unloadHandlerRegister(h, unloading); scriptRegister(h, run); keyboardHandlerRegister(keys); }

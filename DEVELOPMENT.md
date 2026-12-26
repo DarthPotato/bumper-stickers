@@ -4,7 +4,7 @@ A ViceHook plugin that lets the player choose each rear bumper sticker on a car,
 It adds no files to the game: it changes the game's own sticker tables in memory for about 2.6 seconds.
 
 What players see (keys, install, limits) is in [README.md](README.md). This file is for whoever changes the code.
-State described: 0.1.2, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
+State described: 0.1.3, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
 
 ## Source files
 
@@ -13,11 +13,12 @@ State described: 0.1.2, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unver
 | `src/bumperstickers.cpp` | The plugin: script loop, menu, camera, keys, settings, save file, finding saved cars nearby |
 | `src/stickers.h` | `Tables`: finds the game's tables and checks them. `Applier`: writes the choice, adds the part, puts everything back |
 | `src/carid.h` | Reads the game's own ID of a car the player owns. Read only |
+| `src/page.h` | Its page in Kerosene and ViceMenu, with the button for the sticker menu. Also the mod's version (`PAGE_VERSION`) |
 | `src/files.h` | The plugin's files next to the `.asi`, with wide paths |
 | `src/data.h` | Generated: 90 designs, 2 design lists, 610 spots, 165 layouts on 84 car models |
 | `tools/gen.py`, `tools/names.txt` | Make `data.h`. The design names are ours |
-| `tools/test_core.cpp`, `tools/test_carid.cpp` | Offline tests |
-| `sdk/` | ViceHook SDK (header, natives, import library) with its licences |
+| `tools/test_core.cpp`, `tools/test_carid.cpp`, `tools/test_page.cpp` | Offline tests |
+| `sdk/` | ViceHook SDK (header, natives, import library) and Kerosene's addon header, with their licences |
 
 ## How it works
 
@@ -88,6 +89,15 @@ copy stays off. Then come settings, save file and search. After that, each frame
 `Share` limits the looking around to 0.15 ms a frame, by time and not by count, and then waits for the next frame. After a look the
 plugin rests at least 0.7 s, or twice as long as the look took, at most 3 s.
 
+### The page in Kerosene and ViceMenu (`page.h`)
+
+One button. Neither menu closes when it is pressed, an addon can't close Kerosene's, and both read the same keys as the sticker menu. So the
+button only sets `asked`, and `page::opened` runs once that menu is closed: Kerosene's tick looks at `KEROSENE_STATE_MENU_OPEN`, ViceMenu raises
+the event `menu_closed`. The key that closed it may still be down, so held Enter, Backspace, Esc, A and B are ignored (`ends`).
+ViceMenu doesn't wrap an info line, so its help is two short ones.
+`page::leave` takes the tick back before the plugin goes: Kerosene only notices a second later, and counts a fault for each call.
+The three `kerosene_addon_*` exports are what the Kerosene Workshop asks for. The manifest is optional.
+
 ### Threads
 
 Everything runs on ViceHook's script thread except `Tables::find`. That thread holds a reference to the plugin's module
@@ -109,11 +119,13 @@ in this repo**, so a new game version means writing that step again. Read `gen.p
 
 ## Tests
 
-`build-test.bat` builds and runs both. No game needed.
+`build-test.bat` builds and runs all three. No game needed.
 
 - **test_core:** all 165 layouts on made-up tables. Each spot gets its own design, memory is the same afterwards, values changed by
   someone else are left alone, and unexpected tables are never written to. It uses `assert`, so never build it with `NDEBUG`.
 - **test_carid:** a made-up 16 MB block with holes. Records at every piece edge, lookalikes, several cars at once, and times.
+- **test_page:** the button against a made-up Kerosene and `ViceHook.dll`: opens once, only after that menu closed, not after the addon was switched
+  off or the plugin left, and the manifest says the same as `kerosene_addon_info`.
 
 In the game, on a copy of a save, before a release:
 
@@ -127,7 +139,8 @@ In the game, on a copy of a save, before a release:
 8. Other cars nearby still have the game's usual stickers.
 9. Frame time: `getPluginTime`, shown on ViceMenu's Mods page. Look at the highest frame too, over several game starts.
 
-ViceHook's own pipe (`[pipe] on=1` in its settings) can send keys to plugins, which helps to run this without a person.
+ViceHook's own pipe (`[pipe] on=1` in its settings) can send keys and pad buttons, reload the plugins and save a picture, all without the
+keyboard or the focus. That is how 0.1.3 was tested.
 
 ## Files it writes
 
@@ -139,7 +152,7 @@ All next to the `.asi`, named after it. Wide paths, because a folder name outsid
   `car MODEL PART s SPOT DESIGN SIZE DX DY ... id ID p PART p PART ...`. `id` only for owned cars. `p` are the car's other parts.
 - The file is written to `BumperStickers.txt.new` first, then swapped in. If the old one exists but couldn't be read, it is never
   written over. Keep both rules.
-- Log lines go to `ViceHook.log` and start with `BumperStickers:`. They don't include the plugin's version.
+- Log lines go to `ViceHook.log` and start with `BumperStickers:`. The first one has the plugin's version.
 
 The plugin never edits a save. The sticker part itself may be saved by the game with an owned car, like any part.
 
@@ -152,7 +165,7 @@ The plugin never edits a save. The sticker part itself may be saved by the game 
 - **Keys:** launchers and Kerosene use every F key, so the menu is on `\`. F7 was first person in larp and VODKA.
 - **Controller:** pad buttons reach the key handler as `VK_GAMEPAD_*`. On VISE, `blockGameInput(VH_BLOCK_PAD_NAV)` takes A, B and
   the d-pad from the pad itself, so don't read the pad directly while the menu is open.
-- The plugin has no page in ViceMenu or Kerosene. Its menu is drawn with ViceHook's `drawRect` and `drawText`.
+- The sticker menu is drawn with ViceHook's `drawRect` and `drawText`. Its page in ViceMenu or Kerosene only has the button.
 
 ## Speed
 
@@ -163,8 +176,10 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 
 ## Known limits and what was never tested
 
-- Seen working on the Sultan, Banshee, Buffalo and Reclaimer. The other 80 models: unverified.
-- The menu with a real controller: unverified. Opening it takes a keyboard.
+- Seen working on the Sultan, Banshee, Buffalo, Reclaimer and APOC (`zion2`). The other 79 models: unverified.
+- **Special Caracara 4x4 (`caracara4x4`, one the player owned): stickers go on and are saved, but nothing shows.** Its layouts put them on surfaces 19, 21 and 22 of
+  the rear bumper. Probably that truck has another bumper without them; not checked. A standard Caracara 4x4 wasn't tried.
+- The menu with a real controller: unverified. With ViceHook's made-up one (`pad` in its console) opening, choosing, keeping and cancelling work.
 - 0.1.2: the game moved its tables in two game runs (VODKA and larp-more-better) and the mod found them again within the search time.
 - The last change before the 0.1.1 release (the longer rest after a look, commit f7ee232) had only offline tests. Later game runs of
   the released build aren't written down in detail.
@@ -174,6 +189,14 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 - Again on 2026-12-25, VODKA 0.9.2, Kerosene 0.15.0: VISE 1.0.0 and ViceHook 0.34.0 without VISE. Menu, a sticker on the bumper, saving, a reload with
   the menu open. It found the moved tables again. ViceHook counted 0.06 to 0.6 ms a frame (half of the time under 0.21), most 5.9 ms in one frame, in
   a start with 19 to 22 us a native.
+- 0.1.3 on 2026-12-26, VODKA with ViceHook 0.34.0 and Kerosene 0.15.0, then again with Kerosene 0.13.5 (ViceHook 0.15.0): the button in Kerosene, in the
+  first run also in ViceMenu, a sticker chosen, saved and back on after a reload, installing, updating from 0.1.2 and removing while playing, five
+  reloads (one with the menu open), ViceMenu's "Install from a zip" and Remove, the save after an autosave without the mod. No faults.
+  All with a made-up pad.
+- 0.1.3 on larp-more-better 0.8.1 with VISE 0.9.9 and Kerosene 0.13.1, the same day, tried by the maintainer: the button, two stickers on an APOC, saving. No
+  faults in the log. Not tried with 0.1.3: a real controller, and the same car again after a restart (its line was read).
+- **A very short press just as a sticker goes on can get lost.** The game stops for a moment then, and ViceHook looks at the pad once a frame. 5 of 45
+  presses of 80 ms never reached the plugin, all of them in that moment; the menu stays open and the next press counts. 0.1.2 has the same limit.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
 - When the ID record appears after a load, and whether a car that isn't registered ever has one: unknown.
 - A stranger's car that is 90 % like a saved one without an ID can be taken for it.
@@ -190,7 +213,7 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 
 ## Release steps
 
-1. Change the version in `README.md`: the version line, the zip's name in the install text, and Changes. The code has no version number.
+1. Change the version: `PAGE_VERSION` in `src/page.h`, and in `README.md` the version line, the zip's name in the install text, and Changes.
 2. Run `build-test.bat`, `build.bat`, then the game checklist.
 3. Package. The maintainer's packaging script writes `bumper-stickers-<version>.zip` and a `.sha256`, and refuses a plugin that has a
    private path in it. The zip holds only `vicemod.json` and `asi/BumperStickers.asi`. ViceHook's installer accepts nothing

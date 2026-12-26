@@ -10,7 +10,7 @@ car and choose what goes where. Everything it uses is already in the game; the m
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
 - Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
-**Version 0.1.2, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+**Version 0.1.3, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
@@ -31,8 +31,9 @@ Press **`\`** (the key next to `]`; on keyboards without a `\` key of its own, t
 | Enter | keep |
 | Backspace | cancel |
 
-On a controller the d-pad moves and changes, A keeps, B cancels and the shoulder buttons turn the view. Opening the menu
-takes a keyboard.
+**No keyboard?** In Kerosene go to Addons > Bumper Stickers, in ViceMenu to Plugins > Bumper Stickers. Choose *Open the Sticker
+Menu*, then close that menu: the sticker menu opens. On a controller the d-pad moves and changes, A keeps, B cancels and the
+shoulder buttons turn the view.
 
 Another key: change `key=` in `BumperStickers.ini`, which the mod makes next to itself, and restart the game. It takes one
 character, F1 to F24, or a key code like `0xDC`.
@@ -42,7 +43,7 @@ character, F1 to F24, or a key code like `0xDC`.
 You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
 have ViceHook. Close the game first.
 
-**Easiest:** download [`bumper-stickers-0.1.2.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+**Easiest:** download [`bumper-stickers-0.1.3.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
 `install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
 
 **By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
@@ -65,11 +66,15 @@ edit your save file; on a car you own, the game may save the sticker part itself
 - Stickers other cars wear are left as they are. A stranger's car that is nearly the same as a saved one you don't own could be
   taken for it.
 - Install it in one place only. If a second copy is running, it stays off and says so.
-- Seen working in the game on the Sultan, Banshee, Buffalo and Reclaimer, on VODKA and larp-more-better. The other cars use
-  the same tables but haven't been tried, and neither has a controller.
+- Seen working in the game on the Sultan, Banshee, Buffalo, Reclaimer and APOC, on VODKA and larp-more-better. The other cars use
+  the same tables but haven't been tried. The controller buttons were only tried with a simulated controller.
+- On a special edition or a car with another bumper the stickers may be saved but not show. Seen on a special Caracara 4x4.
+- A very short press right when a sticker goes on can get lost. The menu stays open: press again.
 
 ## Changes
 
+- **0.1.3:** a page in Kerosene (Addons) and ViceMenu (Plugins) with a button for the sticker menu, so a controller can open it too.
+  Holding Enter, Backspace, A or B no longer counts as pressing it again and again.
 - **0.1.2:** fixes the menu closing by itself, or doing nothing until you restarted the game. The game moves its sticker data while you
   play, and the mod gave up on it. Now it notices, looks again as often as needed, tells you to wait and opens the menu by itself.
   Damage to one design no longer blocks the others.
@@ -98,5 +103,5 @@ By DarthPotato and Claude.
 
 ## License
 
-MIT (LICENSE). The ViceHook SDK in `sdk\` is MIT (`sdk/LICENSE-ViceHook`); its `natives.h` is adapted from the GTA VI
+MIT (LICENSE). `sdk\kerosene\kerosene_addon.h` is from [Kerosene](https://github.com/ACDevkit/Kerosene) (MIT, `sdk/kerosene/LICENSE`). The ViceHook SDK in `sdk\` is MIT (`sdk/LICENSE-ViceHook`); its `natives.h` is adapted from the GTA VI
 NativeDB (CC BY 4.0), see `sdk/NOTICE-ViceHook.md`.
