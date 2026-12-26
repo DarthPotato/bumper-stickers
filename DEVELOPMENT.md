@@ -146,7 +146,7 @@ The plugin never edits a save. The sticker part itself may be saved by the game 
 ## Launchers and script hosts
 
 - **ViceHook 0.12 or newer** is what we declare. All the exports it imports are linked directly, not looked up.
-- **VISE** loads it through its ViceHook bridge. There `worldGetAll` returned -1 (0.9.7), so cars are listed with an itemset and
+- **VISE** loads it through its ViceHook bridge. There `worldGetAll` returned -1 (0.9.7), and takes 20 to 120 ms a call since 1.0.0, so cars are listed with an itemset and
   `_GET_ENTITIES_NEAR_POINT`.
 - **Installed twice** (a `mods` folder and VISE's `plugins`): the mutex keeps the second one off.
 - **Keys:** launchers and Kerosene use every F key, so the menu is on `\`. F7 was first person in larp and VODKA.
@@ -170,8 +170,10 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
   the released build aren't written down in detail.
 - 0.1.2 was tested on VODKA with VISE 0.9.9: menu, two spots, saving, four reloads, one of them during the search. On larp-more-better with
   VISE 0.9.9: starts, finds everything, recovers from a move, the menu opens and a reload with it open puts the camera back. Placing and
-  saving stickers there was last tried with 0.1.0. Not tried in game: 0.1.2 under
-  ViceHook itself, without VISE.
+  saving stickers there was last tried with 0.1.0.
+- Again on 2026-12-25, VODKA 0.9.2, Kerosene 0.15.0: VISE 1.0.0 and ViceHook 0.34.0 without VISE. Menu, a sticker on the bumper, saving, a reload with
+  the menu open. It found the moved tables again. ViceHook counted 0.06 to 0.6 ms a frame (half of the time under 0.21), most 5.9 ms in one frame, in
+  a start with 19 to 22 us a native.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
 - When the ID record appears after a load, and whether a car that isn't registered ever has one: unknown.
 - A stranger's car that is 90 % like a saved one without an ID can be taken for it.
