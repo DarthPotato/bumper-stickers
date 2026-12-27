@@ -120,10 +120,16 @@ void letGo(Vehicle v) { if (applier.holding() >= 0 && !(applier.whose() == v) &&
 bool putOn(Vehicle v, int part, const Pick* pick) { letGo(v); return applier.put(v, part, pick); }
 float away(Vehicle v) { const Vector3 p = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), q = ENTITY::GET_ENTITY_COORDS(v, TRUE); return std::hypot(p.x - q.x, p.y - q.y); }
 struct Menu {
-    Vehicle v{}; int part = -1, row = 0, cam = 0, filter = 0; std::vector<int> layouts; int layout = 0; Pick pick[MAX_SPOTS], before[MAX_SPOTS]; int partBefore = -1; unsigned stock = 0; std::vector<int> order; DWORD change = 0; bool wait = false, touched = false; float mid = 0, yaw = 0, turn = 0; std::vector<std::vector<Pick>> kept; unsigned rng = 1;
+    Vehicle v{}; int part = -1, row = 0, cam = 0, group = 0; std::vector<int> groups; std::vector<int> layouts; int layout = 0; Pick pick[MAX_SPOTS], before[MAX_SPOTS]; int partBefore = -1, own = -1; unsigned stock = 0; std::vector<int> order; DWORD change = 0; bool wait = false, touched = false; float mid = 0, yaw = 0, turn = 0; std::vector<std::vector<Pick>> kept; unsigned rng = 1;
 } m;
 int kindOf(int d) { return !strncmp(DESIGNS[d].name, "Pair:", 5) ? 1 : !strncmp(DESIGNS[d].name, "Cluster:", 8) ? 2 : 0; }
-std::vector<int> choices() { std::vector<int> r; for (int d = 0; d < DESIGN_N; d++) if (tables.design[d] && Applier::inList(m.part, d) && (!m.filter || kindOf(d) == m.filter - 1)) r.push_back(d); std::sort(r.begin(), r.end(), [](int a, int b) { const int x = kindOf(a), y = kindOf(b); return x != y ? x < y : _stricmp(DESIGNS[a].name, DESIGNS[b].name) < 0; }); return r; }
+// The groups of stickers: 0 to 3 the game's own bumper stickers (all, singles, pairs, clusters), from FIRST_PACK on the mod shop's packs.
+constexpr int FIRST_PACK = 4, PACK_N = (int)_countof(PACKS); int lastGroup = 0;   // lastGroup: the menu opens with it
+int group() { return m.groups[m.group]; }
+bool inGroup(int d, int g) { if (g < FIRST_PACK) return d < STANDARD_N && (!g || kindOf(d) == g - 1); const Pack& p = PACKS[g - FIRST_PACK]; return std::find(PACKED + p.first, PACKED + p.first + p.n, d) != PACKED + p.first + p.n; }
+void toGroup(int by) { const int n = (int)m.groups.size(); m.group = (m.group + by + n) % n; lastGroup = group(); }
+Pick* spot() { return m.row > 0 && m.row <= PARTS[m.part].n ? &m.pick[m.order[m.row - 1]] : nullptr; }   // row 0: the layout, then the spots, the last one: the group (drawn at the top)
+std::vector<int> choices() { std::vector<int> r; for (int d = 0; d < DESIGN_N; d++) if (tables.design[d] && Applier::inList(m.part, d) && inGroup(d, group())) r.push_back(d); std::sort(r.begin(), r.end(), [](int a, int b) { const int x = kindOf(a), y = kindOf(b); return x != y ? x < y : _stricmp(DESIGNS[a].name, DESIGNS[b].name) < 0; }); return r; }
 void sortSpots() { const Part& p = PARTS[m.part]; m.order.clear(); for (int i = 0; i < p.n; i++) m.order.push_back(i); std::sort(m.order.begin(), m.order.end(), [&](int a, int b) { return fromHalf(SPOTS[p.first + a].pos) > fromHalf(SPOTS[p.first + b].pos); }); }
 void show() { m.wait = m.touched = true; m.change = GetTickCount(); }
 Vehicle myCar() {
@@ -139,8 +145,8 @@ void measure() {
     note("BumperStickers: size of %08X: x %.2f to %.2f, y %.2f to %.2f, z %.2f to %.2f", ENTITY::GET_ENTITY_MODEL(m.v), lo.x, hi.x, lo.y, hi.y, lo.z, hi.z);
 }
 void aim(bool jump = false) {   // from behind, turned towards the chosen spot: the outer ones are often round the corner, on the car's side
-    float to = m.turn; if (m.row) to += std::clamp((across(m.order[m.row - 1]) - m.mid) * 340.f, -80.f, 80.f); to = std::clamp(to, -100.f, 100.f); m.yaw = jump ? to : m.yaw + (to - m.yaw) * .12f;   // to the left of the car: more than 0
-    const float a = m.yaw * .0174533f, s = std::sin(a), c = std::cos(a), big = std::clamp(g_rear / 2.3f, 1.f, 1.5f), far_ = (m.row ? 1.55f : 2.2f) * big * big; const Vector3 on{-(g_half - .2f) * s, -g_rear + .55f * (1 - c), 0.f}, at{on.x - (m.row ? .3f : .4f) * c, on.y + (m.row ? .3f : .4f) * s, .02f}, off{at.x - far_ * s, at.y - far_ * c, .5f * big};   // the car to the right of the menu
+    const bool on_ = spot() != nullptr; float to = m.turn; if (on_) to += std::clamp((across(m.order[m.row - 1]) - m.mid) * 340.f, -80.f, 80.f); to = std::clamp(to, -100.f, 100.f); m.yaw = jump ? to : m.yaw + (to - m.yaw) * .12f;   // to the left of the car: more than 0
+    const float a = m.yaw * .0174533f, s = std::sin(a), c = std::cos(a), big = std::clamp(g_rear / 2.3f, 1.f, 1.5f), far_ = (on_ ? 1.55f : 2.2f) * big * big; const Vector3 on{-(g_half - .2f) * s, -g_rear + .55f * (1 - c), 0.f}, at{on.x - (on_ ? .3f : .4f) * c, on.y + (on_ ? .3f : .4f) * s, .02f}, off{at.x - far_ * s, at.y - far_ * c, .5f * big};   // the car to the right of the menu
     CAM::SET_CAM_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, off), FALSE); CAM::POINT_CAM_AT_COORD(m.cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(m.v, at)); CAM::SET_CAM_ACTIVE(m.cam, TRUE); CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
 }
 constexpr const char* READY_SOON = "Bumper Stickers: getting ready, about 20 seconds. Stay at your car, the menu opens by itself.";
@@ -158,7 +164,9 @@ bool begin(bool again = false) {
     if (applier.holding() < 0) {   // better now than in the middle of choosing. While a car is being dressed they were checked a moment ago
         const char* why; for (int i : m.layouts) if (!tables.sound(i, &why)) return wait(why, again); for (int d = 0; d < DESIGN_N; d++) if (!tables.soundDesign(d)) return wait("sticker", again); }
     m.part = m.layouts[0]; const int c = carOf(m.v); if (c >= 0) { const int p = partIndex(cars[c].model, cars[c].part); for (int i = 0; i < (int)m.layouts.size(); i++) if (m.layouts[i] == p) { m.layout = i; m.part = m.partBefore = p; std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.pick); std::copy(cars[c].pick, cars[c].pick + MAX_SPOTS, m.before); } }
-    for (unsigned p : partsOf(m.v)) if (partIndex(model, p) >= 0) m.stock = p;
+    int own = -1; for (unsigned p : partsOf(m.v)) { if (partIndex(model, p) >= 0) m.stock = p; for (int i = 0; i < PACK_N; i++) if (PACKS[i].part == p) own = i; }
+    m.own = own; for (int g = 0; g < FIRST_PACK; g++) m.groups.push_back(g); if (own >= 0) m.groups.push_back(FIRST_PACK + own); for (int i = 0; i < PACK_N; i++) if (i != own) m.groups.push_back(FIRST_PACK + i);   // the car's own pack first
+    m.group = (int)(std::find(m.groups.begin(), m.groups.end(), lastGroup) - m.groups.begin());
     float lo = 9, hi = -9; for (int l : m.layouts) for (int i = 0; i < PARTS[l].n; i++) { const float x = fromHalf(SPOTS[PARTS[l].first + i].pos); lo = std::min(lo, x); hi = std::max(hi, x); } m.mid = (lo + hi) / 2;   // both layouts together go as far to the left as to the right
     m.rng = GetTickCount() | 1; sortSpots(); for (auto& p : pressed) InterlockedExchange(&p, 0); m.cam = CAM::CREATE_CAMERA_WITH_PARAMS(0x19286A9u, ENTITY::GET_ENTITY_COORDS(m.v, TRUE), Vector3{}, 45.f, TRUE, 2); m.row = m.layouts.size() < 2; measure(); aim(true); if (m.partBefore >= 0 && !isOn(m.v)) { show(); m.touched = false; } open_ = true; wanted = false; return true;
 }
@@ -176,6 +184,7 @@ void end(bool keep) {
     m.wait = false; m.change = GetTickCount(); CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0); CAM::DESTROY_CAM(m.cam, FALSE);
 }
 void step(int by) {
+    if (m.row > PARTS[m.part].n) { toGroup(by); return; }
     if (m.row == 0) { if (m.layouts.size() < 2) return; const auto from = m.order; Pick old[MAX_SPOTS]; std::copy(m.pick, m.pick + MAX_SPOTS, old); for (auto& p : m.pick) p = Pick{};
         m.kept.resize(m.layouts.size()); m.kept[m.layout].assign(old, old + MAX_SPOTS); m.layout = (m.layout + by + (int)m.layouts.size()) % (int)m.layouts.size(); m.part = m.layouts[m.layout]; sortSpots();
         if (!m.kept[m.layout].empty()) std::copy(m.kept[m.layout].begin(), m.kept[m.layout].end(), m.pick);   // been here: as it was left
@@ -184,20 +193,21 @@ void step(int by) {
     Pick& p = m.pick[m.order[m.row - 1]]; const auto c = choices(); if (c.empty()) return; int at = (int)(std::find(c.begin(), c.end(), p.design) - c.begin()); const int n = (int)c.size() + 1; if (p.design < 0 || at >= (int)c.size()) at = n - 1; at = (at + by + n) % n; p.design = at == n - 1 ? -1 : c[at]; show();
 }
 void draw() {
-    const float x = .03f, w = .33f, y = .16f, h = .036f; const int n = PARTS[m.part].n; drawRect(x, y, w, .062f + h * (n + 1) + .115f, 0x0B0F16E0); drawRect(x, y, w, .004f, 0xFF4F9AFF); drawText("BUMPER STICKERS", x + .012f, y + .016f, .030f, 0xFFFFFFFF, 0);
-    char s[160]; for (int r = 0; r <= n; r++) { const float t = y + .062f + h * r; if (r == m.row) drawRect(x + .004f, t - .003f, w - .008f, h - .002f, 0xFF4F9A50); const char* left; char l[32];
-        if (!r) { left = "Layout"; sprintf_s(s, "< %d of %d >", m.layout + 1, (int)m.layouts.size()); } else { sprintf_s(l, "Spot %d", r); left = l; const Pick& p = m.pick[m.order[r - 1]]; const char* name = p.design < 0 ? "empty" : DESIGNS[p.design].name; sprintf_s(s, strlen(name) > 41 ? "< %.39s... >" : "< %s >", name); }
+    const float x = .03f, w = .33f, y = .16f, h = .036f; const int n = PARTS[m.part].n; drawRect(x, y, w, .062f + h * (n + 2) + .115f, 0x0B0F16E0); drawRect(x, y, w, .004f, 0xFF4F9AFF); drawText("BUMPER STICKERS", x + .012f, y + .016f, .030f, 0xFFFFFFFF, 0);
+    char s[160]; for (int r = 0; r <= n + 1; r++) { const float t = y + .062f + h * (r > n ? 0 : r + 1); if (r == m.row) drawRect(x + .004f, t - .003f, w - .008f, h - .002f, 0xFF4F9A50); const char* left; char l[32];
+        if (r > n) { static const char* F[] = {"standard, all", "standard, singles", "standard, pairs", "standard, clusters"}; const int g = group(); left = "Stickers"; if (g < FIRST_PACK) sprintf_s(s, "< %s >", F[g]); else sprintf_s(s, g - FIRST_PACK == m.own ? "< this car's pack: %s >" : "< pack: %s >", PACKS[g - FIRST_PACK].name); }
+        else if (!r) { left = "Layout"; sprintf_s(s, "< %d of %d >", m.layout + 1, (int)m.layouts.size()); } else { sprintf_s(l, "Spot %d", r); left = l; const Pick& p = m.pick[m.order[r - 1]]; const char* name = p.design < 0 ? "empty" : DESIGNS[p.design].name; sprintf_s(s, strlen(name) > 41 ? "< %.39s... >" : "< %s >", name); }
         drawText(left, x + .012f, t + .004f, .021f, 0xC9D2E0FF, 0); drawText(s, x + w - .012f, t + .004f, .021f, 0xFFFFFFFF, 2); }
-    const float t = y + .070f + h * (n + 1); if (pad) { drawText("D-pad: choose a spot, change its sticker     LB / RB: turn the view", x + .012f, t, .017f, 0xAAB4C4FF, 0); drawText("A: keep     B: cancel     A keyboard can also move and resize them", x + .012f, t + .028f, .017f, 0xAAB4C4FF, 0); return; }
-    static const char* F[] = {"all", "singles", "pairs", "clusters"}; sprintf_s(s, "Left / Right: sticker     Tab: show %s     R: random     Del: empty", F[m.filter]); drawText(s, x + .012f, t, .017f, 0xAAB4C4FF, 0);
+    const float t = y + .070f + h * (n + 2); if (pad) { drawText("D-pad: choose a row, change it     LB / RB: turn the view", x + .012f, t, .017f, 0xAAB4C4FF, 0); drawText("A: keep     B: cancel     A keyboard can also move and resize them", x + .012f, t + .028f, .017f, 0xAAB4C4FF, 0); return; }
+    drawText("Left / Right: change     Tab: next pack     R: random     Del: empty", x + .012f, t, .017f, 0xAAB4C4FF, 0);
     drawText("W A S D: move     + / -: size     Home: put back", x + .012f, t + .028f, .017f, 0xAAB4C4FF, 0); drawText("Q / E: turn the view     Enter: keep     Backspace: cancel", x + .012f, t + .056f, .017f, 0xAAB4C4FF, 0);
 }
 void frame() {
     if (!ENTITY::DOES_ENTITY_EXIST(m.v) || !PLAYER::IS_PLAYER_PLAYING(0)) { end(false); return; }
-    blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV); aim(); const int rows = PARTS[m.part].n + 1;
+    blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV); aim(); const int rows = PARTS[m.part].n + 2;
     if (hit(VK_BACK, VK_ESCAPE) | hit(VK_GAMEPAD_B)) { end(false); return; } if (hit(VK_RETURN, VK_GAMEPAD_A)) { end(true); return; }
-    if (hit(VK_UP, VK_GAMEPAD_DPAD_UP)) m.row = (m.row + rows - 1) % rows, m.turn = 0; if (hit(VK_DOWN, VK_GAMEPAD_DPAD_DOWN)) m.row = (m.row + 1) % rows, m.turn = 0; if (hit(VK_LEFT, VK_GAMEPAD_DPAD_LEFT)) step(-1); if (hit(VK_RIGHT, VK_GAMEPAD_DPAD_RIGHT)) step(1); if (hit('Q', VK_GAMEPAD_LEFT_SHOULDER)) m.turn += 20.f; if (hit('E', VK_GAMEPAD_RIGHT_SHOULDER)) m.turn -= 20.f; m.turn = std::clamp(m.turn, -100.f, 100.f); if (hit(VK_TAB)) m.filter = (m.filter + 1) % 4;
-    if (m.row) { Pick& p = m.pick[m.order[m.row - 1]]; const Pick was = p; if (hit(VK_DELETE)) p = Pick{};
+    if (hit(VK_UP, VK_GAMEPAD_DPAD_UP)) m.row = (m.row + rows - 1) % rows, m.turn = 0; if (hit(VK_DOWN, VK_GAMEPAD_DPAD_DOWN)) m.row = (m.row + 1) % rows, m.turn = 0; if (hit(VK_LEFT, VK_GAMEPAD_DPAD_LEFT)) step(-1); if (hit(VK_RIGHT, VK_GAMEPAD_DPAD_RIGHT)) step(1); if (hit('Q', VK_GAMEPAD_LEFT_SHOULDER)) m.turn += 20.f; if (hit('E', VK_GAMEPAD_RIGHT_SHOULDER)) m.turn -= 20.f; m.turn = std::clamp(m.turn, -100.f, 100.f); if (hit(VK_TAB)) toGroup(1);
+    if (Pick* const at = spot()) { Pick& p = *at; const Pick was = p; if (hit(VK_DELETE)) p = Pick{};
         if (hit('R')) { const auto c = choices(); m.rng = m.rng * 1664525u + 1013904223u; if (!c.empty()) p.design = c[(m.rng >> 8) % c.size()]; }
         if (hit('A')) p.dx += .006f; if (hit('D')) p.dx -= .006f; if (hit('W')) p.dy += .0025f; if (hit('S')) p.dy -= .0025f; if (hit(VK_OEM_PLUS, VK_ADD)) p.size *= 1.12f; if (hit(VK_OEM_MINUS, VK_SUBTRACT)) p.size /= 1.12f; if (hit(VK_HOME)) { p.dx = p.dy = 0; p.size = 1; }
         p.dx = std::clamp(p.dx, -.2f, .2f); p.dy = std::clamp(p.dy, -.06f, .06f); p.size = std::clamp(p.size, .4f, 2.5f); if (memcmp(&p, &was, sizeof p)) show(); }
@@ -282,7 +292,7 @@ void run() {
         note("BumperStickers: no sticker tables found, try %d", tries); if (tries == 4) { showNotification("Bumper Stickers: couldn't find the game's stickers yet. It keeps looking."); InterlockedExchange(&found, 1); applier.lost = true; fails = 4; searched = GetTickCount(); break; }
         for (int i = 0; i < 20; i++) { WAIT(1000); asked(); } tables.forget();
     }
-    asked(); if (!wanted && !applier.lost && !kerooff::quiet()) showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str()); DWORD look = 0, rest = 700, checked = 0; int check = 0; bool waited = false, wasOff = false;
+    asked(); if (!wanted && !applier.lost && !kerooff::quiet()) showNotification(("Bumper Stickers ready. Press " + keyName + " at your car.").c_str()); DWORD look = 0, rest = 700, checked = 0; int check = 0, checkDesign = 0; bool waited = false, wasOff = false;
     for (;; WAIT(0)) {
         const bool isOff = kerooff::now(); if (isOff != wasOff) { wasOff = isOff; note("BumperStickers: switched %s in Kerosene", isOff ? "off" : "on"); if (isOff) { if (open_) end(false); wanted = false; } }
         if (isOff) { InterlockedExchange(&toggle, 0); if (applier.tick() && !applier.worked()) applier.release(); if (applier.over()) applier.release(); continue; }   // what was begun is finished; cars keep the stickers they wear
@@ -293,7 +303,7 @@ void run() {
         if (wanted && !open_ && (fresh || !applier.lost) && !page::inMenu()) { wanted = false; InterlockedExchange(&toggle, 0); if (begin(fresh)) continue; }
         owned.tick(carid::heap());
         if (!applier.lost && applier.holding() < 0 && !open_ && GetTickCount() - checked > 500) {   // moved while nobody was looking? Everything once in about 20 seconds, so the menu seldom has to wait
-            checked = GetTickCount(); const char* why = "sticker"; bool good = true; for (int i = 0; i < 4 && good; i++) { check = (check + 1) % PART_N; if (!check) fails = 0; good = (!tables.ready(check) || tables.sound(check, &why)); if (good && check < DESIGN_N && !tables.soundDesign(check)) { good = false; why = "sticker"; } } if (!good) { note("BumperStickers: moved: %s", why); applier.lost = true; } }
+            checked = GetTickCount(); const char* why = "sticker"; bool good = true; for (int i = 0; i < 4 && good; i++) { check = (check + 1) % PART_N; if (!check) fails = 0; good = (!tables.ready(check) || tables.sound(check, &why)); for (int k = 0; k < 6 && good; k++) { checkDesign = (checkDesign + 1) % DESIGN_N; if (!tables.soundDesign(checkDesign)) { good = false; why = "sticker"; } } } if (!good) { note("BumperStickers: moved: %s", why); applier.lost = true; } }
         if (applier.tick()) { note("BumperStickers: layout %08X on: %d", PARTS[applier.holding()].part, applier.worked()); if (!applier.worked()) { showNotification("Bumper Stickers: the game didn't take the stickers on this car."); applier.release(); } }
         const bool t = InterlockedExchange(&toggle, 0) != 0; if (open_) { if (t) end(true); else frame(); if (applier.over()) applier.release(); continue; } if (t && begin()) continue;
         if (applier.over()) applier.release();

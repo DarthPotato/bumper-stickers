@@ -4,7 +4,7 @@ A ViceHook plugin that lets the player choose each rear bumper sticker on a car,
 It adds no files to the game: it changes the game's own sticker tables in memory for about 2.6 seconds.
 
 What players see (keys, install, limits) is in [README.md](README.md). This file is for whoever changes the code.
-State described: 0.1.4, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
+State described: 0.2.0, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
 
 ## Source files
 
@@ -17,7 +17,9 @@ State described: 0.1.4, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unver
 | `src/kerosene_off.h` | Kerosene's Off switch. Kerosene only tells the addon to stop, and says nothing at all at a start while it's off; ViceHook runs our script on. So the script asks this file, which looks in Kerosene's own `settings.ini` at the start (`addons_enabled`, `addon_disabled`). The same file in all three mods (Street Names, Fair Profile, Bumper Stickers) |
 | `src/files.h` | The plugin's files next to the `.asi`, with wide paths |
 | `src/data.h` | Generated: 90 designs, 2 design lists, 610 spots, 165 layouts on 84 car models |
+| `src/packs.h` | Generated: the mod shop's 19 sticker packs and their 686 designs, which come after the 90 in `DESIGNS` |
 | `tools/gen.py`, `tools/names.txt` | Make `data.h`. The design names are ours |
+| `tools/gen_packs.py`, `tools/pack-names.txt` | Make `packs.h`. Pack and design names are ours. Left out: 8 designs that have no picture in the game |
 | `tools/test_core.cpp`, `tools/test_carid.cpp`, `tools/test_page.cpp`, `tools/test_run.cpp` | Offline tests |
 | `sdk/` | ViceHook SDK (header, natives, import library) and Kerosene's addon header, with their licences |
 
@@ -26,9 +28,9 @@ State described: 0.1.4, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unver
 ### The game's data
 
 A bumper sticker set is an ordinary vehicle part in slot 0xE9E16D84 (`stickers_bumper_rear`). The part names a *placement*,
-which names a *layout* (the spots) and a *list* of designs. All of it stays in memory as plain tables of u32:
+which names a *layout* (the spots), a *kind* of place and a *list* of designs. All of it stays in memory as plain tables of u32:
 
-- **Placement, 48 bytes:** `[0]` name, `[1]` 0, `[2]` layout preset, `[6]` list. The low half of `[7]` is a half float: the chance
+- **Placement, 48 bytes:** `[0]` name, `[1]` 0, `[2]` layout preset, `[5]` kind of place (0xB0D7B343 for every bumper), `[6]` list. The low half of `[7]` is a half float: the chance
   that a spot stays empty (0.25 in most).
 - **Spot, 40 bytes:** `[0]` name, `[1]` tag, `[2]` bytes `3, width class, height class, flag`, `[3]` size and `[4]` position, two
   half floats each. A bigger size number is a smaller sticker.
@@ -37,12 +39,23 @@ which names a *layout* (the spots) and a *list* of designs. All of it stays in m
 
 A spot only shows a design with the same two shape classes.
 
+**Sticker packs** (mod shop) are a part of their own, slot 0xD1588A4A. A pack names a kind of place and a list of its own, and the game takes that list for every
+placement of that kind on the car, not the placement's. No design of a pack is in the two bumper lists. Up to 0.1.4 our changed list was therefore never
+read on such a car: each choice showed the one design of the pack whose shape classes fit. So `put` also gives the placement a kind that no pack names
+(`NO_PACK`), and puts the old one back with the rest. The rest of the car keeps its pack.
+
+**Picture lists.** For every part the game has a list of the pictures it loads when that part goes on: the 64-bit texture names of the part's designs and one more
+that all parts share (0xFFAD4FA9E155C431). A bumper part has 71 or 62 of them. A design whose picture is in no list of a part on the car stays invisible, without any error. The standard
+designs and those of the car's own pack show without help; for all others `Applier::load` puts the chosen names in the place of standard ones nobody chose, for the same few seconds.
+The record that points to it, in u32: `[-2]` 0x100, `[0]` the part, `[6]` and `[7]` the number of names, `[8..9]` the address. `[-1]` and `[1]` are 0 for most parts and something else for 16 of them.
+When a list isn't found or isn't what `goodPics` expects, it's left alone and only those stickers are missing.
+
 ### Finding the tables (`Tables::find`)
 
 There are no fixed addresses for these. A thread of its own reads all committed, writable, non-image memory in 4 MB pieces with
 `ReadProcessMemory` (a page that disappears meanwhile is a failed read, not a crash). It looks for the known names from
-`data.h`, then compares the fields around each hit. All 422 found is the full score: 165 placements, 165 spot runs, 90 designs, 2 lists.
-The log says how many were found and how long it took (about 10 to 15 seconds).
+`data.h`, then compares the fields around each hit. All 1273 found is the full score: 165 placements, 165 spot runs, 165 picture lists, 776 designs, 2 lists.
+The log says how many were found and how long it took (5 to 15 seconds; when something is missing up to 45, because then it reads everything).
 
 - **The game moves these tables while it runs.** Seen on VODKA: an address found at the start is dead later in the same session.
   Up to 0.1.1 that closed the menu, and after three searches the mod did nothing until a restart.
@@ -50,7 +63,7 @@ The log says how many were found and how long it took (about 10 to 15 seconds).
   design. On a mismatch nothing is written and the tables are searched again.
 - There is no limit on searches, only a growing wait: at once, then 1, 2, 4, 8 and 10 minutes. When the player asks for the menu it
   searches right away. A save that worked, or a look in which everything was right, resets the wait.
-- While idle it checks four tables every half second, so it usually notices before the player does.
+- While idle it checks four layouts and 24 designs every half second, so it usually notices before the player does.
 - If the menu was wanted, it opens by itself after the search (`wanted`).
 - **The search reads this plugin's memory too.** A copy of a table left on our stack or heap looks just like the table, and the stickers would be written there: nothing
   shows. Offline that happened with 0.1.3 once a few thousand checks had left copies on the heap; never seen in game. So every copy is in a `static`, which is part of the DLL, and image memory is left out of the search.
@@ -128,7 +141,7 @@ in this repo**, so a new game version means writing that step again. Read `gen.p
 
 `build-test.bat` builds and runs all four. No game needed.
 
-- **test_core:** all 165 layouts on made-up tables. Each spot gets its own design, memory is the same afterwards, values changed by
+- **test_core:** all 165 layouts on made-up tables, with standard stickers, pack stickers and both. Each spot gets its own design, the picture of every chosen design is loaded, memory is the same afterwards, values changed by
   someone else are left alone, and unexpected tables are never written to. It uses `assert`, so never build it with `NDEBUG`.
 - **test_carid:** a made-up 16 MB block with holes. Records at every piece edge, lookalikes, several cars at once, and times.
 - **test_page:** the button against a made-up Kerosene and `ViceHook.dll`: opens once, only after that menu closed, not after the addon was switched
@@ -139,7 +152,7 @@ in this repo**, so a new game version means writing that step again. Read `gen.p
 
 In the game, on a copy of a save, before a release:
 
-1. `ViceHook.log` says 422 of 422 tables, and the "ready" message names the right key.
+1. `ViceHook.log` says 1273 of 1273 tables, and the "ready" message names the right key.
 2. Open the menu in the car, and standing next to it. Change every spot, move, resize, random, empty, other layout, both ends of the view.
 3. Cancel: the car has what it had before. Keep: "Stickers saved."
 4. Restart the game: the stickers go back on, and the log line says `known by its id` for an owned car.
@@ -188,7 +201,7 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
 
 ## Known limits and what was never tested
 
-- Seen working on the Sultan, Banshee, Buffalo, Reclaimer and APOC (`zion2`). The other 79 models: unverified.
+- Seen working on the Sultan, Banshee, Buffalo, Reclaimer, APOC (`zion2`) and Dominator (`dominator7`). The other 78 models: unverified.
 - **Special Caracara 4x4 (`caracara4x4`, one the player owned): stickers go on and are saved, but nothing shows.** Its layouts put them on surfaces 19, 21 and 22 of
   the rear bumper. Probably that truck has another bumper without them; not checked. A standard Caracara 4x4 wasn't tried.
 - The menu with a real controller: unverified. With ViceHook's made-up one (`pad` in its console) opening, choosing, keeping and cancelling work.
@@ -214,6 +227,9 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
   dressed by its looks before its record was there.
 - The final 0.1.4 the same day, copies of a save, a Sultan, with three plugin reloads each (one with the menu open): sticker chosen, saved, back on after the reloads, off and on in
   Kerosene. VODKA with ViceHook 0.35.0 and Kerosene 0.15.0; larp-more-better 0.8.1 with VISE 1.0.1 and Kerosene 0.15.0; VODKA with VISE 0.9.9 and Kerosene 0.13.1. No faults.
+- 0.2.0 on 2026-12-27, copies of a save, VISE 1.1.0. Anachronic: Dominator with a pack and Banshee without one, standard stickers, the car's own pack, other packs, three packs on one car, twelve
+  changes in a row, saving. larp-more-better 0.9.1: the same pack stickers on a Dominator from the menu, and back on a saved Dominator after a restart. 1273 of 1273 tables in 5 to 7 seconds on both. No faults, no growing memory. Not tried in the game with
+  0.2.0: ViceHook without VISE, VODKA, a controller, Kerosene's Off, a plugin reload with the final build.
 - **A very short press just as a sticker goes on can get lost.** The game stops for a moment then, and ViceHook looks at the pad once a frame. 5 of 45
   presses of 80 ms never reached the plugin, all of them in that moment; the menu stays open and the next press counts. 0.1.2 has the same limit.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.
@@ -247,6 +263,7 @@ This repo is the source. Older working copies elsewhere, with a copy script that
 
 - **Single designs as parts:** the game refused all 40 tried. They only work through a layout.
 - **The small rear-window stickers** (slot 0x12E67559): 14 of 14 parts refused.
+- **Naming the pack's list in the placement** instead of touching the picture list: tried in the game, the stickers stay invisible. The picture list belongs to the part, not to the design list.
 - **Full wraps and themed packs:** they work as parts, but the goal is small stickers one by one.
 - **Favourites, and copying stickers from another car:** planned at first, never built.
 

@@ -32,9 +32,10 @@ static void build() {
 }
 static unsigned long long sum() { unsigned long long s = 14695981039346656037ull; for (unsigned x : w.heap) s = (s ^ x) * 1099511628211ull; return s; }
 static std::vector<std::vector<unsigned>> graves; static void moveTables() { graves.emplace_back(); graves.back().swap(w.heap); for (auto& x : graves.back()) x = 0; build(); }   // the old place stays readable, all zero
-static std::vector<int> look(int p) {   // what the game would put on a car now
-    const Part& P = PARTS[p]; const auto& L = STICKER_LISTS[P.list]; std::vector<int> r;
-    for (int i = 0; i < P.n; i++) { const unsigned char* s = (unsigned char*)&w.heap[w.sp[p] + i * 10]; int hit = -1; for (int q = 0; q < L.n; q++) for (int d = 0; d < DESIGN_N; d++) if (DESIGNS[d].id == w.heap[w.li[P.list] + q]) { const unsigned char* c = (unsigned char*)&w.heap[w.de[d]]; if (c[59] == s[9] && c[60] == s[10]) hit = hit == -1 || hit == d ? d : -2; } r.push_back(hit); }
+constexpr unsigned PACK = 0xEE00A4FAu;   // one of the mod shop's sticker packs, a part of its own
+static std::vector<int> look(int p, const SimCar& c) {   // what the game would put on a car now
+    const Part& P = PARTS[p]; const bool pack = std::find(c.parts.begin(), c.parts.end(), PACK) != c.parts.end() && w.heap[w.e[p] + 5] == 0xB0D7B343u; /* a pack has its own designs for every placement with this word */ const auto& L = STICKER_LISTS[P.list]; std::vector<int> r;
+    for (int i = 0; i < P.n; i++) { const unsigned char* s = (unsigned char*)&w.heap[w.sp[p] + i * 10]; int hit = -1; if (pack) { r.push_back(s[9] == 4 ? -1 : -2); continue; } for (int q = 0; q < L.n; q++) for (int d = 0; d < DESIGN_N; d++) if (DESIGNS[d].id == w.heap[w.li[P.list] + q]) { const unsigned char* c = (unsigned char*)&w.heap[w.de[d]]; if (c[59] == s[9] && c[60] == s[10]) hit = hit == -1 || hit == d ? d : -2; } r.push_back(hit); }
     return r;
 }
 static void record(const SimCar& c, bool there = true) { char* q = mem + 0x4000 + (c.v.a & 0xFF) * 0x200; const unsigned id = there ? c.id : 0; memcpy(q - 76, &id, 4); memcpy(q, &c.v.a, 8); memcpy(q + 8, &c.v.b, 8); memcpy(q + 72, &c.model, 4); }
@@ -67,7 +68,7 @@ static void CALLBACK scriptMain(void*) { script(); }
 static void frames(int ms) {
     for (const DWORD to = clock_ + ms; (int)(to - clock_) > 0;) {
         clock_ += 16; if (!found) Sleep(1); if ((int)(clock_ - wake) >= 0) SwitchToFiber(scriptFiber);
-        for (size_t i = 0; i < late.size();) if ((int)(clock_ - late[i].at) >= 0) { if (SimCar* c = car(late[i].v)) for (int p = 0; p < PART_N; p++) if (PARTS[p].part == late[i].part) c->shows = look(p); late.erase(late.begin() + i); } else i++;
+        for (size_t i = 0; i < late.size();) if ((int)(clock_ - late[i].at) >= 0) { if (SimCar* c = car(late[i].v)) for (int p = 0; p < PART_N; p++) if (PARTS[p].part == late[i].part) c->shows = look(p, *c); late.erase(late.begin() + i); } else i++;
     }
 }
 static void press(int k) { keyb(k, 0, 0, FALSE, FALSE, FALSE, FALSE); frames(40); }
@@ -146,6 +147,16 @@ int main() {
       kept(good + std::string("car 1\0 2\n", 9), L".damaged3"); kept(good + "car " + std::string(40000, '1') + "\n", L".damaged4"); put(good + line(0, 1)); assert(!damaged && cars.size() == n + 1);
       for (int i = 5; i <= 9; i++) { FILE* o = files::open((saveFile() + L".damaged" + std::to_wstring(i)).c_str(), L"wb"); fclose(o); } const std::wstring ninth = files::path((saveFile() + L".damaged9").c_str()); SetFileAttributesW(ninth.c_str(), FILE_ATTRIBUTE_READONLY); put(good + line(99, 1)); assert(damaged && !save() && text(saveFile()) == good + line(99, 1));   // no copy: not written over
       SetFileAttributesW(ninth.c_str(), FILE_ATTRIBUTE_NORMAL); assert(save() && text(saveFile() + L".damaged9") == good + line(99, 1)); for (int i = 1; i <= 9; i++) DeleteFileW(files::path((saveFile() + L".damaged" + (i > 1 ? std::to_wstring(i) : L"")).c_str()).c_str()); cars = was; damaged = false; assert(save()); }
+
+    STEP("a car with a sticker pack: the player's stickers, not the pack's"); { Entity k = spawn(Q, 3, 0x33330003, 7000); car(k)->parts.push_back(PACK); in = k; press(keyOpen); if (!open_) assert(until([] { return open_; }, 60000)); press(VK_RIGHT); press(VK_DOWN); press(VK_RIGHT); press(VK_RIGHT); const auto K = picks(); assert(std::count(K.begin(), K.end(), -1) < (int)K.size());
+      press(VK_RETURN); frames(4000); assert(wears(k, Q, K) && sum() == original); gone(k); frames(6000); k = spawn(Q, 30, 0x33330003, 7000); car(k)->parts.push_back(PACK); assert(until([&] { return wears(k, Q, K); }, 20000)); frames(3000); assert(sum() == original); gone(k); frames(3000); }
+
+    STEP("stickers out of the packs: the car's own first, any pack on any car, next to standard ones"); { Entity k = spawn(Q, 3, 0x33330004, 7000); car(k)->parts.push_back(PACK); in = k; press(keyOpen); if (!open_) assert(until([] { return open_; }, 60000)); assert(m.own == 1 && (int)m.groups.size() == 4 + 19 && m.groups[4] == 4 + 1);
+      while (m.row != 1) press(VK_DOWN); press(VK_RIGHT); assert(picks()[m.order[0]] >= 0 && picks()[m.order[0]] < STANDARD_N); press(VK_UP); if (m.layouts.size() > 1) assert(m.row == 0); while (m.row != PARTS[Q].n + 1) press(VK_UP);   /* the group's row is over the layout's */ const auto before = picks(); press(VK_LEFT); assert(m.groups[m.group] == 4 + 18); press(VK_RIGHT); for (int i = 0; i < 4; i++) press(VK_RIGHT); assert(m.groups[m.group] == 4 + 1 && picks() == before); press(VK_DELETE); press(VK_OEM_PLUS); press('R'); assert(picks() == before);   // keys for a spot do nothing here
+      press(VK_DOWN); while (m.row != 2) press(VK_DOWN); std::vector<int> seen; do { press(VK_RIGHT); const int d = picks()[m.order[1]]; if (d >= 0) { assert(inGroup(d, 4 + 1) && d >= STANDARD_N); seen.push_back(d); } } while (picks()[m.order[1]] >= 0); std::sort(seen.begin(), seen.end()); assert(seen.size() == 39 && std::unique(seen.begin(), seen.end()) == seen.end()); press(VK_RIGHT);
+      press(VK_TAB); assert(m.groups[m.group] == 4); press(VK_DOWN); press('R'); const int other = picks()[m.order[2]]; assert(inGroup(other, 4) && !inGroup(other, 0)); const auto K = picks(); press(VK_RETURN); frames(4000); assert(wears(k, Q, K) && sum() == original);
+      gone(k); frames(6000); cars.clear(); load(); k = spawn(Q, 30, 0x33330004, 7000); assert(until([&] { return wears(k, Q, K); }, 20000)); frames(3000); assert(sum() == original);   // read back from the file, and without its pack
+      in = k; car(k)->x = 2; press(keyOpen); assert(open_ && m.own == -1 && m.group == 4 && picks() == K); press(VK_BACK); frames(3000); lastGroup = 0; assert(wears(k, Q, K) && sum() == original); gone(k); frames(3000); }
 
     STEP("the plugin goes with the menu open and a list being read"); in = a; press(keyOpen); assert(open_); press(VK_RIGHT); frames(500); set = ITEMSET::CREATE_ITEMSET(TRUE); assert(sets == 1); unload(); assert(!open_ && cams == 0 && sets == 0 && sum() == original && !keyb);
     printf("PASS: %d lines in the log, %d messages\n", (int)logs.size(), (int)notes.size()); return 0;

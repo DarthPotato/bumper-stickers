@@ -12,7 +12,7 @@
 #include "kerosene_off.h"
 #define PAGE_ID "io.github.darthpotato.bumperstickers"
 #define PAGE_NAME "Bumper Stickers"
-#define PAGE_VERSION "0.1.4"   // the mod's version, the only place in the code
+#define PAGE_VERSION "0.2.0"   // the mod's version, the only place in the code
 
 namespace page {
 void opened();   // the player wants the sticker menu, and no other menu is in the way

@@ -19,7 +19,7 @@ idx={d[0]:i for i,d in enumerate(M['u'])}
 o.append('static const Design DESIGNS[] = {'); 
 for d in M['u']:
     k=struct.unpack('<Q',bytes.fromhex(d[1].replace('0x','').zfill(16)))[0]; o.append('    {%su, 0x%016Xull, %d, %d, "%s"},'%(d[0],k,d[2],d[3],names[d[0][2:]].replace('"','\\"')))
-o.append('};')
+o+=['#define PACK_DESIGNS   // the mod shop\'s sticker packs come after the 90 of the game\'s own bumper lists','#include "packs.h"','#undef PACK_DESIGNS','};','#include "packs.h"']   # packs.h: gen_packs.py
 lists=['0xC55DC900','0xF35124E6']
 for k in lists: o.append('static const unsigned LIST_%s[] = {%s};'%(k[2:],','.join(d[0] for d in M['groups'][k])))
 o.append('static const struct { unsigned group; const unsigned* d; int n; } STICKER_LISTS[] = {'+', '.join('{%su, LIST_%s, %d}'%(k,k[2:],len(M['groups'][k])) for k in lists)+'};')

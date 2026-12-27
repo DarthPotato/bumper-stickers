@@ -1,0 +1,877 @@
+== C5943F39 Myways
+0 Cluster: I won't yield, Unbuckled, DILF
+1 Cluster: State control, Mud mags, Myways
+2 Cluster: Leonida Myways, Armed, Red
+3 Cluster: No highways, Liberty bell, Armed
+4 Cluster: MILF, Railroad, Unbuckled
+5 Cluster: Myways, Left turns, Yield
+6 Cluster: Big I won't yield, Unbuckled
+7 Cluster: No highways, Unbuckled, Rights
+8 Cluster: Leonida Myways, DILF, Red
+9 Cluster: Myways no left turns, Armed
+10 Cluster: Railroad, American, Myways
+11 Cluster: I won't yield, No left turns
+12 Cluster: Unbuckled, Diversity, Brains
+13 Cluster: Flag, Never yield, Unbuckled
+14 Cluster: Armed, AmeriCAN, Unbuckled
+15 Cluster: Free-dom, Rights, American
+16 Pair: I'm right, Use your brains
+17 Cluster: Not wait, Left turns, Bow
+18 Cluster: Flag, I won't yield, Never yield
+19 Cluster: Run the red, Yield, Freeways
+20 Free-dom not free-ways (tilted)
+21 State traffic laws = state control (wide)
+22 Cluster: Myways, Unbuckled, No highways
+23 Cluster: DILF, Unbuckled, Proud American
+24 Pair: Myways, Proud to be an American
+25 Pair: I'm right, Run the red
+26 Pair: American & loud, Freeways
+27 Pair: Left turn coming up, My rights
+28 Pair: Unbuckled, No left turns
+29 Pair: Never yield, We are unbuckled
+30 Free-dom not free-ways
+31 State traffic laws = state control
+32 I won't yield (bow tie)
+33 Railroad crossing: mark of the beast
+34 Cluster: No left turns, Bow, Not wait
+35 Cluster: Not wait, Unbuckled, Gun owner
+36 Cluster: Myways, No left turns, Armed
+37 Leonida Myways: we're taking control
+38 Pair: I won't yield, DILF
+39 Cluster: Unbuckled, Honk, Left turn
+40 Pair: Never yield, Run the red
+41 Pair: Left turn coming up, Freeways
+42 Pair: Myways flag, I won't yield
+43 Pair: Myways bow, Flag bow
+44 No highways, only Myways
+45 Pair: Never yield, Arm your librarian
+46 Pair: Unbuckled, My rights
+47 Pair: Unbuckled, American & loud
+48 Use your brains, not their lanes
+49 Freedom from freeways
+50 #Unbuckled
+51 Left turn coming up? I ain't risking it!
+52 Myways
+53 Never yield (black)
+54 Never yield (red)
+55 No left turns
+56 Run the red, white & blue
+57 We are unbuckled
+58 We will not wait
+59 I won't yield (round)
+60 Myways flag bow
+61 Myways flag bow
+62 Myways flag bow
+63 I'm ARMed
+64 Frack-head energy
+65 SF: San Fierro
+66 OB: Ocean Beach
+67 WB: Watson Bay
+68 I'd rather be f___ing
+== EE00A4FA Guns & liberty
+0 Made with liberty
+1 I love rednecks
+2 Don't Los Santos my Leonida
+3 Don't Los Santos my Leonida
+4 Heavy-set dad that f***s on board (sign)
+5 Oppressed conservative gun owner
+6 Don't make me discharge on your ass!
+7 I'm ARMed
+8 I believe in diversity: 12 handguns
+9 Defund mainstream media!
+10 Defund the libwads
+11 Arm your local librarian
+12 American Rifle Membership
+13 Scooling libwads is funner
+14 Honor student at the shitbox academy
+15 Conservative sigma-male energy
+16 Give me beer and nobody gets hurt!
+17 Hold my beer
+18 My gun triggers liberals
+19 American and loud about it
+20 I don't care about your feelings
+21 I drive like I ride (rodeo)
+22 Meat eating, beer drinking... offended?
+23 Gilljow
+24 Gilljow (dark)
+25 I'm right, you're wrong!
+26 May your brakes be strong (small)
+27 I'm USA-OK! R U?
+28 Fight for the right
+29 -
+30 Pounders: tight ends, wide receivers
+31 I love my rights
+32 I aim to please myself
+33 Things I love to hunt
+34 Pro coal, pipelines, guns, wrestling
+35 Honk if you love America
+36 Keep honkin' while I grab a Patriot Beer
+37 Go around! Love Fist
+38 Suck it up snowflake
+39 I bleed red, white and blue
+== 83F3EB91 Lefties
+0 Lefties are my besties
+1 Boycott Sahara
+2 Shoot hoops not guns
+3 Ban assault rifles
+4 I'm not right!
+5 Never right
+6 Resist the right
+7 Beware the cranky hippie
+8 Tree slut
+9 -
+10 Eco-friendly, people-hostile
+11 Help me! My life is pain! (Earth)
+12 Done adulting, going to Fred's
+13 I took a red pill
+14 Annoy a conservative: facts and logic
+15 Conservative? Stay 100 feet back
+16 Real men don't need guns
+17 If u can read this, congratulations
+18 Disappointing my conservative family
+19 Raised right, so I vote left
+20 2 raccoons in a trench coat
+21 I'd rather be gaslighting
+22 Do you even left bro?
+23 Obsessively progressive
+24 Horny for the environment!
+25 Ethical AF
+26 Don't hate, relate to all
+27 University of Love & Friendship
+28 Right is not rights
+29 Rights, am I right?
+30 Be kind to your fellow road users
+31 Mother nature is a MILF
+32 Honk for peace
+33 There's blood on their hands
+34 I eat ass, call me
+35 Why can't we all just be Fudgy Buddies
+36 Don't be a plastic bitch!
+37 Learn kung fu instead!
+38 If the car's a-rockin'
+39 Real men fight with their bear hands
+40 Back up! Your aura is harshing my vibe
+41 No more gun violence
+== C992D5AC Jokes
+0 Heavy-set dad that f***s on board (sign)
+1 Leaf before beef
+2 I need space
+3 Just cluckin' for that bell!
+4 I f***ing love gluten
+5 Normalize DUI's
+6 DTF
+7 Chug Lyf (big)
+8 I kiss my Blissbot
+9 I got that dog in me
+10 I went harder at Mad Iguana
+11 Yogurt & pickleball, I'm in!! (square)
+12 Caution: I swerve suddenly for pickles
+13 Stop signs? Taco breaks? (sign)
+14 Your dad collects Dandee Candles
+15 Subscribe: Peekhole QR code
+16 Disappointing my conservative family
+17 Let me merge! Crying at Chacey's
+18 Your dad is my daddy
+19 Student driver eating a Slosh Pot (sign)
+20 I have Leonida swamp ass
+21 Toes sucked at Franks Waffles
+22 Baddies use blinkers
+23 Professional sex haver
+24 If you can read this, come closer
+25 My life is held together by Squatch Tape
+26 My other ride is a Purple Helmet
+27 I got fingered by the V.C.P.D
+28 Show me your honkers
+29 UFO chaser & camera enthusiast
+30 Be patient: Candy Suxxx
+31 Dream big
+32 2 raccoons in a trench coat
+33 I'm packin' meat (Chacey's)
+34 I hogtied a heffer (Chacey's)
+35 Honk if you're hungry (Chacey's)
+36 Saddle up! (Chacey's)
+37 Where my Alderney Hoe's at? (wide)
+38 Powered by Mollis
+39 Hey, quick question: what the f***?
+40 Be nice
+41 I only brake for spray cheese (color)
+42 My kid is more of an egg roll student
+43 Pizzarhea
+44 Rushing home to drop a Captain's Log (2)
+45 Lemme see that Twankie Pole
+46 Relax! Under the influence of our Lord
+47 Fat on life (...but also just fat)
+48 This is a load bearing bumper sticker
+49 How am I driving? Call my nurse
+50 Undiagnosed but fairly certain (wide)
+51 Data entry, what's your superpower?
+52 Skunkape is real, sends me feet pics
+53 I met your dad on Pester
+54 Binja and Bang?
+55 Leonida man looking for humiliation
+56 Decriminalize being a lil momma's boy
+57 U a crusty ass hoe
+58 Your dad drives a Karin
+59 Paid for by your Peekhole subscription
+60 Certified plunge-master
+61 Please be patient, my cat is learning
+62 Lower gas prices or see me on Peekhole
+63 Conch King, instead of honking
+64 Working hard or hardly holding it?
+65 Honk if you're chard
+66 Botched BBL in a Jollies parking lot
+67 Part-time fluffer on Weazel TV
+68 I went to a Swingers game
+69 Honk for Jack Howitzer in Loincloth
+70 Misunderstanding at the Creamatorium
+== DBDD2273 Aliens
+0 I need space
+1 Believe (alien head)
+2 Alien middle finger
+3 Area 69 parking permit
+4 Aliens is real (cow)
+5 Booty Bang casting vehicle
+6 I'm going places!
+7 Space is my safe space
+8 Ride by Unidentified
+9 My other ride is a (alien writing)
+10 Don't follow me, I'm lost
+11 Waiting for my childhood alien friend
+12 Introvert: 1992 Area 69 incident
+13 They come, they probe, I come
+14 UFO chaser & camera enthusiast
+15 Aliens raided my house (canned meats)
+16 I got fingered by the V.C.P.D
+17 Lil' Probe'Inn
+18 Honk if you too are a real human
+19 A regular human male on board
+20 Abduct me and show me Uranus
+21 Thicc alien baddies
+22 I shoveled an alien to death
+23 Honk if u alien
+24 I brake for aliens
+25 Alien hands
+26 Alien for president
+27 Alien hand, middle finger
+28 Special alien invasion response team
+29 I brake for UFOs
+30 This craft doesn't have warp thrusters
+31 Top secret alien autopsy
+32 Just take me already!
+33 Probe me daddy
+34 I'm ready to leave (Earth)
+35 Storm Area 69
+== 359F62EA Rednecks
+0 Mud & sweat
+1 AFF football
+2 Thrillbilly Mud Club life chose me
+3 Thrillbilly Mud Club
+4 How's my coal taste?
+5 Made with liberty
+6 I love rednecks
+7 I love rednecks
+8 Where are you going? Heaven or Leonida
+9 Pure bred redneck
+10 Redneck day in, day out
+11 Dirtbag
+12 #Mudlife
+13 Mud, mags, mullets & meemaw
+14 Caution: bears on board!
+15 Don't Los Santos my Leonida
+16 Against fracking? Get out and walk!
+17 Give me beer and nobody gets hurt!
+18 I love my wife (largemouth bass)
+19 Don't cross me! Madder than a wet hen
+20 I eat ass, call me
+21 Pissdick
+22 Get closer, I need to test my brakes
+23 Powered by jerky, beer and weed
+24 Go around! Love Fist
+25 Knowing better ain't ever stopped me
+26 Quit honking! Spilled my boomshine
+27 Sounds stupid.. hold my beer
+28 Useful as tits on a bull
+29 I never brake for tourists
+30 Honk if you're hammered
+31 I drive like I ride (rodeo)
+32 I fudged up (upside down)
+33 Gator hunters get more tail
+34 Gilljow
+35 Gilljow
+36 Gilljow
+37 Jeb Hick stole my cow
+38 Leonida loud & proud!
+39 I ain't skeered of no 1!
+40 My car could crush yours!
+41 Meat eating, beer drinking... offended?
+42 Pro coal, pipelines, guns, wrestling
+43 I love the lord & Pocket Munchers
+44 I believe (you should back the f*** up)
+45 Caution! Loud Leonidan on board!
+46 May your brakes be strong (wide)
+== 94B9C805 Car brands & racing
+0 Never stock
+1 E (round logo)
+2 Snake head
+3 Obey my skid marks
+4 Turbo (logo)
+5 Atomic wheel
+6 Atomic Racing
+7 Fupo
+8 Kiss my lug nuts
+9 Fukaru
+10 Fukaru Motorsports
+11 Neds (dripping)
+12 My other car has Neds inside it!
+13 Neds
+14 Student drifter
+15 Nerto
+16 Get you some Pegussy
+17 Lube Bros
+18 Gellhorn International Raceway
+19 VB Venturas Blvd (square)
+20 VB Venturas Blvd (round)
+21 Oilu (boar)
+22 LR skull and wrenches
+23 My other car is a Truffade
+24 Oilio keeps all my parts greased
+25 Get sideways!
+26 Sleekit
+27 Pfister Engineering
+28 Pfister Racing
+29 Kinetline
+30 Demonoil
+31 Forgbilt
+32 Bisaro
+33 Basta
+34 Kinda stock
+35 Built not bought
+36 K-G Speed
+37 Huge fan of Shakotan
+38 Drifting through life
+39 Mofo
+40 T-East
+41 Karin on the streets, Grotti in sheets
+42 Imorol
+43 Exhaltek
+44 Live fast, drive faster!
+45 Sorry officer, thought you wanted a race
+46 Bravado Boys Club
+47 Rod's Performance Racing
+48 CR race grade air filters
+49 VB Venturas Blvd (round)
+50 VBLVD Venturas Blvd
+51 Basta B
+52 Chepalle
+53 SFW
+54 Nota Racing 29
+55 Oncia
+56 Your dad drives a Karin
+== 3E477170 Mud club
+0 Boggin' babe on board
+1 Mud & sweat (worn)
+2 I'll show you my mudhole
+3 Rednecks do it in the mud!
+4 Thrillbilly life chose me (worn)
+5 Mudwasser
+6 If you want mud we got it!
+7 Treat me like dirt... plow me
+8 Thrillbilly Mud Club (worn)
+9 Let's get this show off the road
+10 Show me your mudflaps
+11 #Mudlife (worn)
+12 Lil miss mud hucker
+13 Dirtbag (worn)
+14 I'd rather be muddin'
+15 Thrillbilly: get hog wild
+== 630921A5 Never flush
+0 Cluster: Drop your load, Deuce, They wipe
+1 Cluster: No toilets, Deuce, Cistern
+2 Cluster: Flush, U-bend, Never flush
+3 Cluster: Don't crap, Drop your load, Wipe
+4 Cluster: Shut the lid, Flush, Rigged
+5 Cluster: Andrew Node, Load, Deuce
+6 Cluster: Shut the lid, Brown, They wipe
+7 Cluster: U-bend, Cistern, Flush
+8 Cluster: Don't flush, It's a trap, Never
+9 Cluster: Cistern, Wipe, Deuce, Rigged
+10 Cluster: No poop, No to clone, They wipe
+11 Cluster: In the woods, They wipe, Deuce
+12 Cluster: Never flush, U-bend, The facts
+13 Cluster: Andrew Node, Load, Wipe
+14 Cluster: Brown, Shut the lid, Don't flush
+15 Cluster: Deuce, Rigged, Hands off
+16 Face the facts, arrest Andrew Node
+17 Cluster: Flush, Brown, They wipe
+18 Cluster: No poop, Don't flush, Never
+19 Pair: Deuce, They wipe
+20 Pair: Drop your load, Face the facts
+21 Pair: Rigged, Hands off
+22 Don't crap. It's a trap
+23 AndrewNodeInMyComode
+24 Drop your load away from Andrew Node
+25 F*** the cistern
+26 Never flush
+27 I don't flush because I'm not stupid
+28 Shut the lid
+29 If you're still flushing
+30 Keep billionaires out of my U-bend
+31 You flush - they wipe
+32 No to clone, leave our sh*t alone
+33 I sh*t in the woods (worn)
+34 No toilets (sign)
+35 No poop (sign)
+36 No flush (sign)
+37 If it's brown don't flush it down
+38 Don't let your deuce loose
+39 Hands off my sh*t!
+40 You flush, they wipe (big)
+41 The cistern is rigged
+== 29B147D1 Oil & fracking
+0 Big drill energy
+1 I back the frack (round)
+2 I back the frack
+3 I back the frack (round)
+4 My other car's a coal roller
+5 How's my coal taste?
+6 Climate realist
+7 Part time hooker
+8 I love my oil worker husband
+9 American jobs over foreign oil
+10 American jobs over foreign oil
+11 Frack-head energy
+12 Wishing I was fishing
+13 Big fish get me wet
+14 I'm ARMed
+15 WB: Watson Bay
+16 HA: Hamlet
+17 Against fracking? Get out and walk!
+18 Let them frack
+19 Let them frack
+20 Fishing is like having sex
+21 Titties big and my oil American
+22 I like 3 things: titties, oil
+23 I love laying pipe (picture, small)
+24 I love laying pipe, support fracking
+25 Forget Mollis, eat Sloppy Molly's
+26 If global warming is real, snowflakes?
+27 Gilljow
+28 Gilljow
+29 If found on land, return to the ocean
+30 My dog is an honor student
+31 Speeding because that fart was wet!
+32 Pro coal, pipelines, guns, wrestling
+33 Born to fish, forced to live with wife
+34 Let's compare racks
+35 American Rifle Membership
+36 Get your plug-in out my way
+37 I'm American, I'm backing fracking
+== 474C534A Hunting & fishing
+0 Expert fisherman, absent father
+1 American Rifle Membership
+2 Big fish get me wet
+3 Born to fish, forced to live with wife
+4 Saddle up! (Chacey's)
+5 Always check your bobbers
+6 Bows before hoes
+7 I drive like I ride (rodeo)
+8 Fishing is like having sex
+9 Rushing home to drop a Captain's Log (2)
+10 Copperheads: get proper head!
+11 DILF: damn I love firearms
+12 My kid is more of an egg roll student
+13 Raging elk-oholic
+14 Fat on life (...but also just fat)
+15 Fish want me, women scare me
+16 Gator hunters get more tail
+17 Gilljow
+18 Gilljow
+19 Gilljow
+20 Gilljow
+21 Give me beer and nobody gets hurt!
+22 I visited the good time state
+23 I visited Hamlet, never again
+24 Certified hog hunter
+25 Hold my beer
+26 Honk if I'm no longer towing my boat
+27 Honk if you're hammered
+28 Hot Dog Enthusiasts Club member
+29 I like huntin, titties, beer
+30 Honk for Jack Howitzer in Loincloth
+31 Don't make me show you my lady gun
+32 I love my wife (largemouth bass)
+33 Leonida loud & proud!
+34 The Lord would let me merge
+35 My body weight in crab parts
+36 MILF: man I love firearms
+37 I love motorboating
+38 Mount me daddy
+39 Y'all need the lord
+40 Part time hooker
+41 Monster burger at Perry's
+42 I love the lord & Pocket Munchers
+43 Pounders: tight ends, wide receivers
+44 My pronouns are hunt/er
+45 I'd rather be f___ing
+46 Real hookers know how to work a pole
+47 Scooling libwads is funner
+48 I sh*t in the woods
+49 Skunkape is real, sends me feet pics
+50 Speedbump with a Bean Machine cup?
+51 Lord take the wheel
+52 I just hope both teams have fun
+53 Thrillbilly Mud Club life chose me
+54 Happiest with a wet rod
+55 Wishing I was fishing
+56 I like 3 things: titties, oil
+57 Let's compare racks
+58 Knows his way around a big rod!
+59 Keep honkin' while I grab a Patriot Beer
+60 Lower gas prices or see me on Peekhole
+61 Proud member of Penetration Nation
+62 I aim to please myself
+63 I'd tap that (golf)
+64 Certified plunge-master
+65 Grassrivers National Park
+== 08C282FC Diving & beach
+0 Don't be a shady beach!
+1 Yachts n' thots
+2 Key Lento
+3 Dive
+4 Dive flag
+5 Jonesing for a mouth full of Sprunk
+6 Happiest with a wet rod
+7 I'm a reel
+8 Flamingos taught me how to love again
+9 Pulse
+10 I wet myself under pressure
+11 The only good suit is a wetsuit
+12 Big fish get me wet
+13 Pound Town season ticket holder
+14 Part time hooker
+15 DivePro diving gear
+16 Let's get saturated
+17 Divers! We go down often
+18 B.E.N.D.S.: certified & single
+19 My other car is a Skivvy
+20 Sherwin Boatworks
+21 Aquabolt
+22 Wishing I was fishing
+23 Gilljow
+24 Gilljow
+25 Went so deep I got the bends
+26 Honk if I'm no longer towing my boat
+27 Moister than an oyster
+28 Sorry I'm in a board meeting!
+29 Nautekal
+30 This princess wears fins
+31 I survived a dive with DiveDonkeys
+32 Conch King, instead of honking
+33 Out of Depth Diving
+34 If the car's a-rockin'
+35 Da bomb in my belly
+36 Certified plunge-master
+37 I went to a Swingers game
+38 Gilljow
+39 Gilljow
+40 My wife is a sea enchantress
+41 Searial Keeler
+42 If found on land, return to the ocean
+43 My dog is an honor student
+44 I love motorboating
+45 Diver's go deeper
+46 Leonida: America's scrotum
+== C5822ED5 Lord & love
+0 The Lord would let me merge
+1 I bottom for the power above
+2 Manatee
+3 Remember to love each other
+4 My other car is a horse
+5 BC: Blaine County
+6 CP: Capri
+7 HA: Hamlet
+8 LC: Liberty City
+9 SF: San Fierro
+10 WB: Watson Bay
+11 Lord take the wheel
+12 Love
+13 I'm ARMed
+14 Relax! Under the influence of our Lord
+15 Driven by a sweet prince
+16 It's mommy's time to wine
+17 Slay at home mommy
+18 Are you lost? Let the lord guide you
+19 Cool mom who drinks wine
+20 I believe in diversity: 12 handguns
+21 The Lord is my airbag
+22 Do you follow the Lord this close?
+23 Honk if u love the lord
+24 Lord have mercy, out of this jam
+25 Y'all need the lord
+26 Only left home for snacks, let me merge!
+27 This car runs on nothing but faith
+28 I believe (you should back the f*** up)
+29 I love the lord & Pocket Munchers
+30 My other home is Leaf Links Golf Club
+31 Dream big
+32 The lord is my co-pilot
+33 Thoughts & prayers, let me merge
+34 I only brake for spray cheese (color)
+35 Data entry, what's your superpower?
+36 Be nice
+37 Leonida loud & proud!
+38 University of Love & Friendship
+39 American Rifle Membership
+40 Honor student at University of Vice City
+41 Be kind to your fellow road users
+42 Let's go Manatees
+43 Narcos: we only deal L's baby!
+44 Get closer, I need to test my brakes
+45 I love Makenzi
+46 Honk if you love America
+47 The American dream, I believe
+48 Please be patient, my cat is learning
+== 79946B44 Nudists
+0 Enthusiastic naturist on board
+1 No pants (sign)
+2 Make Leonida the no pant state
+3 Nudists see more of their buddies
+4 Remember to love each other
+5 Don't be rude, just get nude
+6 I go naked or I don't go
+7 Love
+8 Try going nude!
+9 Make Ocean Beach nude!
+10 Lewd, nude & in the mood
+11 Eco-friendly, people-hostile
+12 Top down, bottoms off
+13 Arms are for hugging
+14 No shirt, no shoes, no pants, no problem
+15 Beware the cranky hippie
+16 This car runs on love
+17 The Earth does not consent
+18 Where we're going we don't need clothes
+19 Hanging brain in the outside lane
+20 Watson Bay naturists annual 'hang'
+21 Butt-naked & sticking to the seats
+22 Clothed for the winter
+23 Undressed to impress
+24 Obsessively progressive
+25 Drill an environmentalist
+26 I'm a nudist and my seats are 150 F
+27 Top down, bottoms off
+28 I'm a nudist, stop tailing this close
+29 Attention: sacks, cracks, jugs, folds
+30 Free the nipple
+31 Back up! Your aura is harshing my vibe
+32 Honk if you're chard
+33 Reuse, recycle, reinvent yourself
+34 Don't hate, relate to all
+35 Mother nature is a MILF
+36 Ethical AF
+== 288787CE Less government
+0 Socialism? How about no-cialism!
+1 Made with liberty
+2 Let them frack
+3 No farmer = no food!
+4 I'm ARMed
+5 Fight for the right
+6 Normalize DUI's
+7 Can't spell DUI without u + i
+8 Regulation = control
+9 Left, right, f*** the whole damn thing
+10 Open your eyes
+11 -
+12 Leonida: America's scrotum
+13 Vote no to food regulations
+14 Legalize prostitution
+15 Proud American farmer
+16 Leonida loud & proud!
+17 I don't call the cops
+18 No laws for victimless crime
+19 I love laying pipe (picture)
+20 I love capitalism
+21 If u can read this, congratulations
+22 Maximum choice, minimum government
+23 None of your damn business
+24 No government handouts
+25 Your government (blacked out)
+26 Govern this!
+27 Stay out of my sh*t
+28 I'm an AmeriCAN! not an AmeriCAN'T!
+29 I back the frack
+30 Vote them all out
+31 Keep sleeping
+32 American and loud about it
+33 I love laying pipe, support fracking
+34 My body weight in crab parts
+35 Monster burger at Perry's
+36 Freshly squeezed at Tucker's
+37 Pissdick (wide)
+38 Jackals eat copperheads for breakfast
+39 I'm USA-OK! R U?
+40 Support your local Sahara executives
+41 Legalize freedom
+42 I love my rights
+43 Defund politicians
+44 Government? Stick it up your ass!
+45 Honk if you love America
+46 Pro coal, pipelines, guns, wrestling
+47 I bleed red, white and blue
+48 I dropped at the Rusty Anchor
+49 Punt your balls through my upright
+== 9A347D78 Games & movies
+0 Ratster cat
+1 W star
+2 Jonesing for a mouth full of Sprunk
+3 Leonida: America's scrotum (orange)
+4 I kiss my Blissbot
+5 DTF
+6 Chug Lyf (big)
+7 I got that dog in me
+8 I went harder at Mad Iguana
+9 Your dad collects Dandee Candles
+10 -
+11 Powered by angel dust
+12 Done adulting, going to Fred's
+13 I got fingered by the V.C.P.D
+14 Dominicorp staff parking
+15 Be patient: Candy Suxxx
+16 Will break for double fisters
+17 Keep honking! Penis oppressor
+18 Knob Falls High School
+19 Why won't this piece of crap fly?
+20 Escaping Asscatraz
+21 Your mom buys me video games
+22 Lemme see that Twankie Pole
+23 My other ride is the Ratster
+24 Data entry, what's your superpower?
+25 Back off snowflake!
+26 Beating my high score in Penetrator
+27 Rushing home to drop a Captain's Log (2)
+28 Johannes Zuch
+29 Stuck on the intro of Tenebrae Lux
+30 Korax-44 outbreak response team
+31 Alien writing
+32 Check point. Saving...
+33 W America!
+34 Part-time fluffer on Weazel TV
+35 I'm not old.. I'm retro
+36 Give it a little Viva Voom
+37 Rated 17+
+38 My life is held together by Squatch Tape
+39 #Squadgoals
+40 Men-Telligence employee of the month
+== 604644AD Henshaw for mayor
+0 Elect Erin Henshaw mayor (round)
+1 Elect Erin Henshaw mayor (round)
+2 A vote for Henshaw is a vote for guns!
+3 A vote for Henshaw is a vote for guns!
+4 Henshaw: a politician with balls!
+5 Henshaw: a politician with balls!
+6 Vote Erin Henshaw
+7 Henshaw: the right choice for Ambrosia
+8 Henshaw: the right choice for Ambrosia
+9 Erin Henshaw for mayor
+10 Erin Henshaw for mayor
+11 Stop the Krever kreep
+12 Elect Henshaw mayor (wide)
+13 This truck = freedom
+14 Read this Buddy!
+15 Buck off Buddy! Save the rodeo
+16 This. Is. Henshaw. Country.
+17 Krever fever? There's a cure for that
+18 Support farming, vote Henshaw
+19 Wrap your firearms around Ambrosia!
+20 Arm the hospitality industry
+21 This car beats a 'Buddy bus' any day
+22 Limit liberals! Not our raceway
+23 Save our town! Save our rodeo!
+24 Made with liberty
+25 American Rifle Membership
+26 I'm ARMed
+27 No farmer = no food!
+28 Vote
+29 I drive like I ride (rodeo)
+30 I'm USA-OK! R U?
+31 I'm an AmeriCAN! not an AmeriCAN'T!
+32 I believe in diversity: 12 handguns
+33 Don't make me show you my lady gun
+34 DILF: damn I love firearms
+35 Wishing I was fishing
+36 Copperheads: get proper head!
+37 ARM Ambrosia
+38 Don't let Buddy steal your wheels!
+39 Honk if you love America
+40 American Rifle Membership
+== E15355D1 Krever for mayor
+0 Buddy Krever for animal rights!
+1 Buddy Krever for animal rights!
+2 I'm voting Buddy Krever
+3 -
+4 Don't like my driving? Buddy bus
+5 Criminals are humans too
+6 DisARM Ambrosia
+7 I've got the Krever fever (round)
+8 I've got the Krever fever
+9 -
+10 I like Buddy Krever for mayor
+11 Krever for mayor (flag)
+12 Buddy Krever for mayor
+13 Krever for mayor (flag)
+14 Buddy Krever for mayor
+15 Let's go green! Electric buses
+16 Show some horse remorse
+17 Let's go Buddy
+18 All fish welcome in our pond
+19 Safe speed limits at the raceway
+20 Buddy for tight gun control
+21 Hate this traffic?
+22 I'm not right!
+23 Never right
+24 Probe me daddy
+25 KL: Key Lento
+26 LV: Las Venturas
+27 CP: Capri
+28 VC: Vice City
+29 Arms are for hugging
+30 This car runs on love
+31 Krever Book Club member
+32 Reuse, recycle, reinvent yourself
+== C7C560AD Hollow Earth
+0 I believe in Hollow Research
+1 I belong on the inside (Earth)
+2 The Earth is hollow.
+3 #HollowEarth
+4 I'm a hollow earther to my core
+5 -
+6 -
+7 -
+8 I'm a hollow person
+9 I'm a hollow person
+10 I'm a hollow person
+11 I believe in hollow science (small)
+12 I believe in hollow science (red)
+13 I believe in hollow science
+14 Research Hollow Earth
+15 I stop for sinkholes
+16 I stop for sinkholes (car)
+17 NADA: deceiving assholes
+18 AL: Alderney City
+19 AM: Ambrosia
+20 BC: Blaine County
+21 BE: Belville
+22 BP: Big Pine
+23 CP: Capri
+24 ES: Emerald Springs
+25 GL: Gellhorn
+26 I belong on the inside.
+27 I dig the truth! (small)
+28 I dig the truth!
+29 Do your own research
+30 Follow the hollow earthers
+31 Research hollow science facts!
+32 No NADA (sign)
+33 No pants (sign)
+34 Cores are in apples, not in the earth
+35 #HollowEarth: don't believe coreheads!

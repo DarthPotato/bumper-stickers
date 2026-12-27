@@ -5,12 +5,12 @@ car and choose what goes where. Everything it uses is already in the game; the m
 
 ![The sticker menu on a Banshee with eight different bumper stickers](docs/screenshot.jpg)
 
-- 90 of the game's own designs: single stickers, pairs and small clusters.
+- 776 of the game's own designs: the 90 it puts on bumpers itself, and everything in the mod shop's 19 sticker packs, on any car.
 - 84 cars have bumper sticker spots, from 1 to 8 at a time, and most have two layouts to choose from.
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
 - Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
-**Version 0.1.4, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+**Version 0.2.0, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
@@ -19,9 +19,9 @@ Press **`\`** (the key next to `]`; on keyboards without a `\` key of its own, t
 
 | Key | Does |
 | --- | --- |
-| Up / Down | choose the layout or a spot |
-| Left / Right | change the sticker (or the layout) |
-| Tab | show all, singles, pairs or clusters |
+| Up / Down | choose a row: the group of stickers, the layout or a spot |
+| Left / Right | change it |
+| Tab | the next group of stickers |
 | R | a random sticker |
 | Del | empty the spot |
 | W A S D | move the sticker |
@@ -30,6 +30,9 @@ Press **`\`** (the key next to `]`; on keyboards without a `\` key of its own, t
 | Q / E | turn the view |
 | Enter | keep |
 | Backspace | cancel |
+
+The *Stickers* row at the top says which stickers the spots go through: the standard ones (all, singles, pairs or clusters) or one of the
+sticker packs. If your car wears a pack from the mod shop, that one comes first. Spots can have stickers out of different groups.
 
 **No keyboard?** In Kerosene go to Addons > Bumper Stickers, in ViceMenu to Plugins > Bumper Stickers. Choose *Open the Sticker
 Menu*, then close that menu: the sticker menu opens. On a controller the d-pad moves and changes, A keeps, B cancels and the
@@ -43,7 +46,7 @@ character, F1 to F24, or a key code like `0xDC`.
 You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
 have ViceHook. Close the game first.
 
-**Easiest:** download [`bumper-stickers-0.1.4.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+**Easiest:** download [`bumper-stickers-0.2.0.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
 `install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
 
 **By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
@@ -67,13 +70,15 @@ edit your save file; on a car you own, the game may save the sticker part itself
   its stickers. What you saved for your own car stays as it is.
 - Switched off in Kerosene's Addon Settings, the mod leaves every car as it is. Your choices are kept, and stickers go back on once it's on again.
 - Install it in one place only. If a second copy is running, it stays off and says so.
-- Seen working in the game on the Sultan, Banshee, Buffalo, Reclaimer and APOC, on VODKA and larp-more-better. The other cars use
+- Seen working in the game on the Sultan, Banshee, Buffalo, Reclaimer, APOC and Dominator, on Anachronic, VODKA and larp-more-better. The other cars use
   the same tables but haven't been tried. The controller buttons were only tried with a simulated controller.
 - On a special edition or a car with another bumper the stickers may be saved but not show. Seen on a special Caracara 4x4.
 - A very short press right when a sticker goes on can get lost. The menu stays open: press again.
 
 ## Changes
 
+- **0.2.0:** on a car with a sticker pack from the mod shop, every choice showed the same sticker of that pack. Now it shows what you choose. New: the
+  stickers of all 19 packs can be chosen too, on any car (686 more designs).
 - **0.1.4:** opening the menu right after a car got its stickers back no longer leaves some of them off or wrong. If the game moves its
   sticker data at that moment, your car keeps what it had. A damaged `BumperStickers.txt` no longer costs you the good lines, and the old file is kept as
   `BumperStickers.txt.damaged`. A car the game has no ID for can no longer change what you saved for one you own, and two cars of yours that look alike each keep their own. Pressing the key while the mod is getting ready
