@@ -9,15 +9,18 @@
 #include <cstdio>
 #include "main.h"
 #include "../sdk/kerosene/kerosene_addon.h"
+#include "kerosene_off.h"
 #define PAGE_ID "io.github.darthpotato.bumperstickers"
 #define PAGE_NAME "Bumper Stickers"
-#define PAGE_VERSION "0.1.3"   // the mod's version, the only place in the code
+#define PAGE_VERSION "0.1.4"   // the mod's version, the only place in the code
 
 namespace page {
 void opened();   // the player wants the sticker menu, and no other menu is in the way
 constexpr const char *BUTTON = "Open the Sticker Menu", *HELP = "Sit in your car or stand next to it, with the car standing still. Press this, then close this menu: the sticker menu opens.", *NEXT = "Bumper Stickers: now close this menu.";
 enum { NO, KEROSENE, VICEMENU };
 inline volatile LONG asked = NO;   // in which menu the button was pressed
+inline volatile LONG keroMenu = 0, viceMenu = 0;   // is that menu open now? A wish can be minutes old when the search is done, and the menus read the same keys
+inline bool inMenu() { return keroMenu || viceMenu; }
 inline const KeroseneApiV1* volatile kero = nullptr;
 inline void closed(LONG menu) { if (InterlockedCompareExchange(&asked, NO, menu) == menu) opened(); }
 
@@ -27,7 +30,8 @@ inline bool add(HMODULE self) {
     const auto pageAdd = reinterpret_cast<int (*)(HMODULE, const char*)>(GetProcAddress(vh, "menuPageAdd"));
     const auto itemAdd = reinterpret_cast<int (*)(int, const VhMenuItem*)>(GetProcAddress(vh, "menuItemAdd"));
     const auto subscribe = reinterpret_cast<int (*)(HMODULE, const char*, VhEventHandler, void*)>(GetProcAddress(vh, "eventSubscribe"));
-    if (!pageAdd || !itemAdd || !subscribe || subscribe(self, "menu_closed", [](const char*, const char*, void*) { closed(VICEMENU); }, nullptr) <= 0) return false;
+    if (!pageAdd || !itemAdd || !subscribe || subscribe(self, "menu_closed", [](const char*, const char*, void*) { InterlockedExchange(&viceMenu, 0); closed(VICEMENU); }, nullptr) <= 0) return false;
+    subscribe(self, "menu_opened", [](const char*, const char*, void*) { InterlockedExchange(&viceMenu, 1); }, nullptr);
     const int p = pageAdd(self, PAGE_NAME); if (p <= 0) return false;
     VhMenuItem button{}; button.size = sizeof button; button.kind = VH_ITEM_ACTION; button.label = BUTTON;
     button.callback = [](int, int, int, void*) { InterlockedExchange(&asked, VICEMENU); showNotification(NEXT); };
@@ -41,26 +45,27 @@ inline bool add(HMODULE self) {
 // Before the plugin goes: Kerosene notices that only once a second, and would call our tick until then. It counts that as a fault, and
 // switches an addon off after a few.
 inline void leave() {
-    const KeroseneApiV1* const k = kero; kero = nullptr; InterlockedExchange(&asked, NO);
+    const KeroseneApiV1* const k = kero; kero = nullptr; InterlockedExchange(&asked, NO); InterlockedExchange(&keroMenu, 0);
     __try { if (k) k->register_tick(k->context, nullptr, nullptr); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // Kerosene went first
 }
 }  // namespace page
 
-KEROSENE_ADDON_MANIFEST(PAGE_ID, PAGE_NAME, PAGE_VERSION, 0);
+KEROSENE_ADDON_MANIFEST(PAGE_ID, PAGE_NAME, PAGE_VERSION, 1);   // API 1.1: get_state
 extern "C" {
 KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
-    out->abi_major = KEROSENE_ADDON_ABI_MAJOR; out->abi_minor = 0;
+    out->abi_major = KEROSENE_ADDON_ABI_MAJOR; out->abi_minor = 1;
     snprintf(out->id, sizeof out->id, "%s", PAGE_ID); snprintf(out->name, sizeof out->name, "%s", PAGE_NAME); snprintf(out->version, sizeof out->version, "%s", PAGE_VERSION);
     return KEROSENE_OK;
 }
 KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* api) {
     if (api->abi_major != KEROSENE_ADDON_ABI_MAJOR) return KEROSENE_UNSUPPORTED_ABI;
     if (!KEROSENE_API_HAS(api, get_state)) return KEROSENE_ERROR;   // older than the Workshop: no way to know when its menu is closed
-    InterlockedExchange(&page::asked, page::NO); page::kero = api;
+    InterlockedExchange(&page::asked, page::NO); page::kero = api; kerooff::set(false);
     const KeroMenu menu = api->menu_create(api->context, PAGE_NAME);
     api->add_action(api->context, menu, page::BUTTON, page::HELP, [](void*) { InterlockedExchange(&page::asked, page::KEROSENE); if (const KeroseneApiV1* k = page::kero) k->notify(k->context, page::NEXT); }, nullptr);
     return api->register_tick(api->context, [](void*, double) {
-        const KeroseneApiV1* const k = page::kero; if (k && page::asked == page::KEROSENE && !(k->get_state(k->context) & KEROSENE_STATE_MENU_OPEN)) page::closed(page::KEROSENE); }, nullptr);
+        const KeroseneApiV1* const k = page::kero; if (!k) return; const uint32_t state = k->get_state(k->context); const bool open = (state & KEROSENE_STATE_MENU_OPEN) != 0; kerooff::g_clean = (state & KEROSENE_STATE_CLEAN_MODE) != 0;
+        InterlockedExchange(&page::keroMenu, open); if (page::asked == page::KEROSENE && !open) page::closed(page::KEROSENE); }, nullptr);
 }
-KEROSENE_EXPORT void KEROSENE_CALL kerosene_addon_shutdown(void) { page::kero = nullptr; InterlockedExchange(&page::asked, page::NO); }
+KEROSENE_EXPORT void KEROSENE_CALL kerosene_addon_shutdown(void) { page::kero = nullptr; InterlockedExchange(&page::asked, page::NO); InterlockedExchange(&page::keroMenu, 0); kerooff::g_clean = false; kerooff::set(true); }   // switched off or removed
 }

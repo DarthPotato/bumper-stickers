@@ -4,7 +4,7 @@ A ViceHook plugin that lets the player choose each rear bumper sticker on a car,
 It adds no files to the game: it changes the game's own sticker tables in memory for about 2.6 seconds.
 
 What players see (keys, install, limits) is in [README.md](README.md). This file is for whoever changes the code.
-State described: 0.1.3, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
+State described: 0.1.4, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unverified" marks what nobody has checked.
 
 ## Source files
 
@@ -14,10 +14,11 @@ State described: 0.1.3, for game 1.0.2.1 (`getGameVersion()` 1794606036). "Unver
 | `src/stickers.h` | `Tables`: finds the game's tables and checks them. `Applier`: writes the choice, adds the part, puts everything back |
 | `src/carid.h` | Reads the game's own ID of a car the player owns. Read only |
 | `src/page.h` | Its page in Kerosene and ViceMenu, with the button for the sticker menu. Also the mod's version (`PAGE_VERSION`) |
+| `src/kerosene_off.h` | Kerosene's Off switch. Kerosene only tells the addon to stop, and says nothing at all at a start while it's off; ViceHook runs our script on. So the script asks this file, which looks in Kerosene's own `settings.ini` at the start (`addons_enabled`, `addon_disabled`). The same file in all three mods (Street Names, Fair Profile, Bumper Stickers) |
 | `src/files.h` | The plugin's files next to the `.asi`, with wide paths |
 | `src/data.h` | Generated: 90 designs, 2 design lists, 610 spots, 165 layouts on 84 car models |
 | `tools/gen.py`, `tools/names.txt` | Make `data.h`. The design names are ours |
-| `tools/test_core.cpp`, `tools/test_carid.cpp`, `tools/test_page.cpp` | Offline tests |
+| `tools/test_core.cpp`, `tools/test_carid.cpp`, `tools/test_page.cpp`, `tools/test_run.cpp` | Offline tests |
 | `sdk/` | ViceHook SDK (header, natives, import library) and Kerosene's addon header, with their licences |
 
 ## How it works
@@ -51,6 +52,8 @@ The log says how many were found and how long it took (about 10 to 15 seconds).
   searches right away. A save that worked, or a look in which everything was right, resets the wait.
 - While idle it checks four tables every half second, so it usually notices before the player does.
 - If the menu was wanted, it opens by itself after the search (`wanted`).
+- **The search reads this plugin's memory too.** A copy of a table left on our stack or heap looks just like the table, and the stickers would be written there: nothing
+  shows. Offline that happened with 0.1.3 once a few thousand checks had left copies on the heap; never seen in game. So every copy is in a `static`, which is part of the DLL, and image memory is left out of the search.
 
 ### Putting stickers on (`Applier`)
 
@@ -60,7 +63,10 @@ The log says how many were found and how long it took (about 10 to 15 seconds).
 3. It takes the old sticker part off. `tick` adds the new part 250 ms later. Removed and added in one go, the game changes nothing.
 4. The tables stay changed for 2.6 seconds, because the game reads them a moment after the part goes on. After 0.4 s the usual
    stickers often came back; 2.2 s was enough in our tests.
-5. `release` puts the old values back, newest first. A place that no longer holds what we wrote is left alone.
+5. `release` puts the old values back, newest first. A place that no longer holds what we wrote is left alone, and so is one whose neighbours
+   aren't the table's own any more (`ours`): the game may have given that memory to something else.
+6. The 2.6 seconds are counted from when the part went on (`since`, `over`). Up to 0.1.3 opening the menu in that time started them again for a part that was already on.
+7. A chosen design that wasn't found: refused at first (`strict`), so the tables are searched again, and left out after two failed rounds. The rest still goes on.
 
 Only one car can be done at a time, since the tables are shared. Another car that gets its stickers in those seconds would read
 the changed tables too. That follows from the method; we haven't seen it.
@@ -106,6 +112,7 @@ Everything runs on ViceHook's script thread except `Tables::find`. That thread h
 (seen in game on VISE 0.9.9: no stickers until the next reload). Never wait for it in `DllMain`.
 VISE refuses natives in `unloading`, so with the menu open the camera stayed where it was (seen in game). The old copy now leaves the camera's
 number in an environment variable of the game's process, and `viewBack` in the new copy puts the view back.
+Whether natives work there is tried, not guessed from the thread: ViceHook's scripts can change threads.
 `unloading` runs before a reload: it closes the camera and gives the tables back while the plugin's script still exists.
 
 ## Build
@@ -119,13 +126,16 @@ in this repo**, so a new game version means writing that step again. Read `gen.p
 
 ## Tests
 
-`build-test.bat` builds and runs all three. No game needed.
+`build-test.bat` builds and runs all four. No game needed.
 
 - **test_core:** all 165 layouts on made-up tables. Each spot gets its own design, memory is the same afterwards, values changed by
   someone else are left alone, and unexpected tables are never written to. It uses `assert`, so never build it with `NDEBUG`.
 - **test_carid:** a made-up 16 MB block with holes. Records at every piece edge, lookalikes, several cars at once, and times.
 - **test_page:** the button against a made-up Kerosene and `ViceHook.dll`: opens once, only after that menu closed, not after the addon was switched
   off or the plugin left, and the manifest says the same as `kerosene_addon_info`.
+- **test_run:** the whole plugin in a made-up game with cars, a clock, keys and the tables, which reads them a second after a part goes on, as the real one does.
+  It checks what each car SHOWS: the menu opened while another car is dressed, tables that move, entries that are never found, lookalikes (owned and not), IDs that come late, a damaged
+  save file, Kerosene's Off (also in the middle of a look around), and leaving with the menu open.
 
 In the game, on a copy of a save, before a release:
 
@@ -152,6 +162,8 @@ All next to the `.asi`, named after it. Wide paths, because a folder name outsid
   `car MODEL PART s SPOT DESIGN SIZE DX DY ... id ID p PART p PART ...`. `id` only for owned cars. `p` are the car's other parts.
 - The file is written to `BumperStickers.txt.new` first, then swapped in. If the old one exists but couldn't be read, it is never
   written over. Keep both rules.
+- Lines that make no sense are left out and the rest is used. Before the first save after that, the file as it was is copied to `BumperStickers.txt.damaged`
+  (`.damaged2` and so on when there is one already, the ninth is written over). No copy, no save.
 - Log lines go to `ViceHook.log` and start with `BumperStickers:`. The first one has the plugin's version.
 
 The plugin never edits a save. The sticker part itself may be saved by the game with an owned car, like any part.
@@ -195,6 +207,13 @@ all cars in one frame. Before 0.1.1 the ID search took 8 to 12 ms in one frame, 
   All with a made-up pad.
 - 0.1.3 on larp-more-better 0.8.1 with VISE 0.9.9 and Kerosene 0.13.1, the same day, tried by the maintainer: the button, two stickers on an APOC, saving. No
   faults in the log. Not tried with 0.1.3: a real controller, and the same car again after a restart (its line was read).
+- 0.1.4 on 2026-12-26, VODKA, copy of a save, made-up pad. Kerosene 0.15.0 with ViceHook 0.34.0: update from 0.1.3 while playing, a stranger's Sultan didn't get the saved Sultan's
+  stickers, two stickers chosen and saved on it (the saved car's line unchanged), still on after a reload, off and on in Kerosene, off in the middle of the search, still off after
+  a reload and after a restart. 0.05 to 0.08 ms a frame, 7.8 ms once when stickers go on. Kerosene 0.13.5 with ViceHook 0.15.0: start, off, reload, on, the search.
+  Offline only: two of the player's cars that look alike, the damaged save file, moved tables, Cancel on a car that was
+  dressed by its looks before its record was there.
+- The final 0.1.4 the same day, copies of a save, a Sultan, with three plugin reloads each (one with the menu open): sticker chosen, saved, back on after the reloads, off and on in
+  Kerosene. VODKA with ViceHook 0.35.0 and Kerosene 0.15.0; larp-more-better 0.8.1 with VISE 1.0.1 and Kerosene 0.15.0; VODKA with VISE 0.9.9 and Kerosene 0.13.1. No faults.
 - **A very short press just as a sticker goes on can get lost.** The game stops for a moment then, and ViceHook looks at the pad once a frame. 5 of 45
   presses of 80 ms never reached the plugin, all of them in that moment; the menu stays open and the next press counts. 0.1.2 has the same limit.
 - On the Buffalo's second layout the spots stayed blank even with chance 0. Reason unknown.

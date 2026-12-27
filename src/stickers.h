@@ -19,6 +19,9 @@ inline unsigned toHalf(float f) {
 inline bool peek(const void* p, void* o, size_t n) { SIZE_T g; return ReadProcessMemory(GetCurrentProcess(), p, o, n, &g) && g == n; }
 inline bool poke(void* p, const void* o, size_t n) { SIZE_T g; return WriteProcessMemory(GetCurrentProcess(), p, o, n, &g) && g == n; }
 
+// The search goes through all of the game's memory, and this plugin's stack and heap are in there too: a copy of a table left behind in one of them looks
+// just like the table, and stickers would be written there. So every copy is in a static, which is part of the DLL: the search leaves those out.
+constexpr int MAX_LIST = 128;
 struct Tables {
     unsigned *entry[PART_N]{}, *spots[PART_N]{}, *design[DESIGN_N]{}, *list[LIST_N]{};
     unsigned short chance[PART_N]{}; int found = 0; unsigned long ms = 0; static constexpr int ALL = 2 * PART_N + DESIGN_N + LIST_N;
@@ -55,13 +58,13 @@ struct Tables {
     // Is everything for this part still what the game's files say? The game moves these tables now and then while it runs. Only with the
     // game's own values in place (nothing held by an Applier). WHY: what isn't, for the log.
     bool sound(int i, const char** why = nullptr) const {
-        const char* none; if (!why) why = &none; const Part& p = PARTS[i]; const auto& l = STICKER_LISTS[p.list]; unsigned e[12], s[MAX_SPOTS * 10]; std::vector<unsigned> now(l.n); *why = "layout";
+        const char* none; if (!why) why = &none; const Part& p = PARTS[i]; const auto& l = STICKER_LISTS[p.list]; static unsigned e[12], s[MAX_SPOTS * 10], now[MAX_LIST]; *why = "layout"; if (l.n > MAX_LIST) return false;
         if (!ready(i) || !peek(entry[i], e, 48) || e[0] != p.entry || e[1] || e[2] != p.preset || e[6] != l.group || (unsigned short)e[7] != chance[i]) return false;
         *why = "spots"; if (!peek(spots[i], s, p.n * 40) || !isRun(s, p)) return false;
-        *why = "sticker list"; return peek(list[p.list], now.data(), l.n * 4) && !memcmp(now.data(), l.d, l.n * 4);
+        *why = "sticker list"; return peek(list[p.list], now, l.n * 4) && !memcmp(now, l.d, l.n * 4);
     }
     // The same for one design. A design that wasn't found is never shown or written to, so nothing is wrong with it.
-    bool soundDesign(int k) const { unsigned d[22]; return !design[k] || (peek(design[k], d, 88) && d[0] == DESIGNS[k].id && d[2] == (unsigned)DESIGNS[k].tex && d[3] == (unsigned)(DESIGNS[k].tex >> 32) && ((unsigned char*)d)[59] == DESIGNS[k].w && ((unsigned char*)d)[60] == DESIGNS[k].h); }
+    bool soundDesign(int k) const { static unsigned d[22]; return !design[k] || (peek(design[k], d, 88) && d[0] == DESIGNS[k].id && d[2] == (unsigned)DESIGNS[k].tex && d[3] == (unsigned)(DESIGNS[k].tex >> 32) && ((unsigned char*)d)[59] == DESIGNS[k].w && ((unsigned char*)d)[60] == DESIGNS[k].h); }
     void forget() { *this = Tables{}; }
 };
 
@@ -72,49 +75,58 @@ inline bool isBumper(unsigned part) { for (const Part& o : PARTS) if (o.part == 
 inline bool clearBumper(Vehicle v) { bool any = false; for (unsigned p : partsOf(v)) if (isBumper(p)) { removeVehiclePart(v, p); any = true; } return any; }
 
 // Puts picks into the game's tables and the part on the car. The tables stay changed until release(): the game reads them a moment after
-// the part goes on, so hold them about 2.5 s after the last put(). Then the car keeps its stickers and other cars get the usual ones.
+// the part goes on, so hold them until over(). Then the car keeps its stickers and other cars get the usual ones.
 class Applier {
-    struct Change { void* at; std::vector<unsigned char> was, now; };   // one place written to: before and after
-    Tables& t; int held = -1; std::vector<Change> changes; bool ok = true; Vehicle car{}; bool adding = false; DWORD offAt = 0;
-    bool write(void* at, const void* v, size_t n) {
-        Change c{at, std::vector<unsigned char>(n), std::vector<unsigned char>((const unsigned char*)v, (const unsigned char*)v + n)};
-        if (!peek(at, c.was.data(), n) || !poke(at, v, n)) return false; changes.push_back(std::move(c)); return true;
+    enum { ITSELF = -1, CHANCE = -2 };
+    struct Change { void* at; size_t n; int of; unsigned char was[MAX_LIST * 4], now[MAX_LIST * 4]; };   // one place written to: before and after. OF: a design's number, CHANCE, or ITSELF: long enough to be known by what was written
+    Tables& t; int held = -1; Change changes[2 * MAX_SPOTS + 2]; int count = 0; bool ok = true; Vehicle car{}; bool adding = false; DWORD offAt = 0, since = 0;
+    bool write(void* at, const void* v, size_t n, int of = ITSELF) {
+        if (count == (int)_countof(changes) || n > sizeof changes->was) return false; Change& c = changes[count]; c.at = at; c.n = n; c.of = of; memcpy(c.now, v, n);
+        if (!peek(at, c.was, n) || !poke(at, v, n)) return false; count++; return true;
+    }
+    // Two bytes say nothing about whose memory it is by now: what's around them has to be the same thing still.
+    bool ours(const Change& c, int part) const {
+        static unsigned r[7]; if (c.of == ITSELF) return true;
+        if (c.of == CHANCE) return peek((char*)c.at - 28, r, 28) && r[0] == PARTS[part].entry && !r[1] && r[2] == PARTS[part].preset && r[6] == STICKER_LISTS[PARTS[part].list].group;
+        const Design& d = DESIGNS[c.of]; return peek((char*)c.at - 59, r, 16) && r[0] == d.id && r[2] == (unsigned)d.tex && r[3] == (unsigned)(d.tex >> 32);
     }
 public:
     explicit Applier(Tables& tables) : t(tables) {}
     int holding() const { return held; }
+    Vehicle whose() const { return car; }
+    bool over() const { return held >= 0 && !adding && GetTickCount() - since > 2600; }   // the game has read the tables: give them back
+    bool strict = true;   // a sticker that wasn't found: refuse, so it's searched for again. False: put the others on
     static bool inList(int part, int d) { const auto& l = STICKER_LISTS[PARTS[part].list]; return std::find(l.d, l.d + l.n, DESIGNS[d].id) != l.d + l.n; }
     bool put(Vehicle v, int part, const Pick* pick) {
-        release(); const Part& p = PARTS[part]; bool good = t.sound(part, &why); for (int i = 0; i < p.n && good; i++) if (const int d = pick[i].design; d >= 0 && d < DESIGN_N && !t.soundDesign(d)) { good = false; why = "sticker"; }
+        release(); const Part& p = PARTS[part]; bool good = t.sound(part, &why); for (int i = 0; i < p.n && good; i++) if (const int d = pick[i].design; d >= 0 && d < DESIGN_N && (!t.soundDesign(d) || (strict && !t.design[d] && inList(part, d)))) { good = false; why = "sticker"; }
         if (!good) { lost = true; return false; }   // not what the files say: leave it alone, look again
-        unsigned was[MAX_SPOTS][10]{}; if (!peek(t.spots[part], was, p.n * 40)) return false;
+        static unsigned was[MAX_SPOTS][10]; if (!peek(t.spots[part], was, p.n * 40)) return false;
         held = part; ok = true; bool used[5][4]{}; unsigned char code[DESIGN_N][2]; bool has[DESIGN_N]{}; std::vector<unsigned> chosen;
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < p.n; i++) {   // a shape number of its own for each design: first those that can keep theirs
             const int d = pick[i].design; if (d < 0 || d >= DESIGN_N || !t.design[d] || !inList(part, d) || has[d]) continue; int w = DESIGNS[d].w, h = DESIGNS[d].h;
             if (used[w][h]) { if (!pass) continue; bool got = false; for (int x = 0; x < 4 && !got; x++) for (int y = 0; y < 4 && !got; y++) if (!used[x][y]) { w = x; h = y; got = true; } if (!got) continue; }
             used[w][h] = true; has[d] = true; code[d][0] = (unsigned char)w; code[d][1] = (unsigned char)h; chosen.push_back(DESIGNS[d].id);
-            if (w != DESIGNS[d].w || h != DESIGNS[d].h) ok &= write((char*)t.design[d] + 59, code[d], 2);
+            if (w != DESIGNS[d].w || h != DESIGNS[d].h) ok &= write((char*)t.design[d] + 59, code[d], 2, d);
         }
         const unsigned char none[2] = {4, 0};
         for (int i = 0; i < p.n; i++) {
-            unsigned r[10]; memcpy(r, was[i], 40); const int d = pick[i].design; const bool on = d >= 0 && d < DESIGN_N && has[d]; memcpy((char*)r + 9, on ? code[d] : none, 2);
+            static unsigned r[10]; memcpy(r, was[i], 40); const int d = pick[i].design; const bool on = d >= 0 && d < DESIGN_N && has[d]; memcpy((char*)r + 9, on ? code[d] : none, 2);
             if (on) { float fx, fy; natural(DESIGNS[d], fx, fy); const float s = std::clamp(pick[i].size, .4f, 2.5f); r[3] = toHalf(fx / s) | toHalf(fy / s) << 16; r[4] = toHalf(fromHalf(r[4]) + pick[i].dx) | toHalf(fromHalf(r[4] >> 16) + pick[i].dy) << 16; }
             ok &= write(t.spots[part] + i * 10, r, 40);
         }
-        const auto& l = STICKER_LISTS[p.list]; if (chosen.empty()) chosen.push_back(l.d[0]); std::vector<unsigned> now(l.n); for (int q = 0; q < l.n; q++) now[q] = chosen[q % chosen.size()]; ok &= write(t.list[p.list], now.data(), l.n * 4);
-        const unsigned short always = 0; ok &= write(t.entry[part] + 7, &always, 2);
+        const auto& l = STICKER_LISTS[p.list]; if (chosen.empty()) chosen.push_back(l.d[0]); static unsigned now[MAX_LIST]; for (int q = 0; q < l.n; q++) now[q] = chosen[q % chosen.size()]; ok &= write(t.list[p.list], now, l.n * 4);
+        const unsigned short always = 0; ok &= write(t.entry[part] + 7, &always, 2, CHANCE);
         if (!ok) { release(); return false; }   // the car keeps what it has
         if (clearBumper(v)) offAt = GetTickCount();
-        car = v; adding = true; return true;
+        car = v; adding = true; since = GetTickCount(); return true;
     }
     // Call every frame. Off and on again in one go changes nothing for the game, so the new part waits a moment. True: it went on now.
-    bool tick(bool now = false) { if (!adding || (!now && GetTickCount() - offAt < 250)) return false; adding = false; ok = addVehiclePart(car, PARTS[held].part) != FALSE; return true; }
+    bool tick(bool now = false) { if (!adding || (!now && GetTickCount() - offAt < 250)) return false; adding = false; since = GetTickCount(); ok = addVehiclePart(car, PARTS[held].part) != FALSE; return true; }
     bool worked() const { return ok; }
     bool lost = false; const char* why = "";   // the tables aren't where they were: search again; what was wrong
     void release() {   // everything back as the game had it. A place that no longer holds what was written there isn't ours any more: left alone
-        adding = false; held = -1; std::vector<unsigned char> is;
-        for (auto c = changes.rbegin(); c != changes.rend(); ++c) { is.resize(c->now.size()); if (peek(c->at, is.data(), is.size()) && is == c->now) poke(c->at, c->was.data(), c->was.size()); }
-        changes.clear();
+        const int part = held; adding = false; held = -1; static unsigned char is[MAX_LIST * 4];
+        while (count) { const Change& c = changes[--count]; if (peek(c.at, is, c.n) && !memcmp(is, c.now, c.n) && ours(c, part)) poke(c.at, c.was, c.n); }
     }
     // How often a design's picture would fit across and up the bumper (bigger: smaller sticker), as the game's own spots have it.
     static void natural(const Design& d, float& x, float& y) {

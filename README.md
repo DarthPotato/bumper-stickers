@@ -10,7 +10,7 @@ car and choose what goes where. Everything it uses is already in the game; the m
 - Every spot can be filled, emptied, moved and resized, and you see it on the car right away.
 - Your car keeps its stickers: they are saved, and go back on when you come near it, also after a restart.
 
-**Version 0.1.3, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
+**Version 0.1.4, still an early version.** Made for GTA VI 1.0.2.1 (Xbox Series build) on PC. On any other version it
 stays off. Not affiliated with Rockstar Games or Take-Two.
 
 ## Use
@@ -43,7 +43,7 @@ character, F1 to F24, or a key code like `0xDC`.
 You need [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) 0.12 or newer (or VISE). Kerosene and ViceMenu installs already
 have ViceHook. Close the game first.
 
-**Easiest:** download [`bumper-stickers-0.1.3.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
+**Easiest:** download [`bumper-stickers-0.1.4.zip`](https://github.com/DarthPotato/bumper-stickers/releases/latest) and drop it, still zipped, onto
 `install.bat` in the ViceHook folder you unzipped (ViceHook 0.30 or newer).
 
 **By hand, one file:** open the zip and copy `asi\BumperStickers.asi` into
@@ -63,8 +63,9 @@ edit your save file; on a car you own, the game may save the sticker part itself
 - If a paint job or a shop takes the stickers off, the mod puts them back. To get rid of them, empty the spots in the menu.
 - The mod is ready a short while after the game loads (about 10 to 20 seconds in our tests), and says so. The game sometimes moves its
   sticker data while you play. The mod then looks for it again and opens the menu by itself when it has it.
-- Stickers other cars wear are left as they are. A stranger's car that is nearly the same as a saved one you don't own could be
-  taken for it.
+- Stickers other cars wear are left as they are. A stranger's car that is nearly the same as one of your saved cars could get
+  its stickers. What you saved for your own car stays as it is.
+- Switched off in Kerosene's Addon Settings, the mod leaves every car as it is. Your choices are kept, and stickers go back on once it's on again.
 - Install it in one place only. If a second copy is running, it stays off and says so.
 - Seen working in the game on the Sultan, Banshee, Buffalo, Reclaimer and APOC, on VODKA and larp-more-better. The other cars use
   the same tables but haven't been tried. The controller buttons were only tried with a simulated controller.
@@ -73,6 +74,10 @@ edit your save file; on a car you own, the game may save the sticker part itself
 
 ## Changes
 
+- **0.1.4:** opening the menu right after a car got its stickers back no longer leaves some of them off or wrong. If the game moves its
+  sticker data at that moment, your car keeps what it had. A damaged `BumperStickers.txt` no longer costs you the good lines, and the old file is kept as
+  `BumperStickers.txt.damaged`. A car the game has no ID for can no longer change what you saved for one you own, and two cars of yours that look alike each keep their own. Pressing the key while the mod is getting ready
+  opens the menu as soon as it is. Kerosene's Off switch really stops the mod. Much less searching when something can't be found.
 - **0.1.3:** a page in Kerosene (Addons) and ViceMenu (Plugins) with a button for the sticker menu, so a controller can open it too.
   Holding Enter, Backspace, A or B no longer counts as pressing it again and again.
 - **0.1.2:** fixes the menu closing by itself, or doing nothing until you restarted the game. The game moves its sticker data while you
@@ -94,7 +99,7 @@ them for a few seconds while it puts the part on, and then puts the game's own v
 Working on the code? Read [DEVELOPMENT.md](DEVELOPMENT.md) first.
 
 `build.bat` (MSVC 2022 Build Tools, x64) builds `build\BumperStickers.asi`. `build-test.bat` runs the offline tests: all
-165 layouts on made-up tables, and the car ID lookup on made-up memory. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
+165 layouts on made-up tables, the car ID lookup on made-up memory, and the whole plugin in a made-up game. `src\data.h` was made by `tools\gen.py` from unpacked game files: hashes, shapes and names we
 wrote ourselves.
 
 ## Credits

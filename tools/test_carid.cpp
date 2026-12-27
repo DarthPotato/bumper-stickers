@@ -16,8 +16,9 @@ int main() {
     check(carid::guarded(h + 3 * 0x40000, h + 4 * 0x40000, A, B, M, &w) == 0, "memory that isn't there: no crash");
     // The same search in pieces. The records are put right before, across and after the pieces' edges and the holes.
     int wrong = 0, places = 0, ticks = 0; double most = 0;
-    for (size_t edge = 0x40000; edge < carid::SIZE; edge += 0x40000 - 152) for (int d = -240; d <= 240; d += 60) {
-        char* q = h + ((edge + d) & ~3ull); if (q < h + 76 || q + 92 > h + carid::SIZE) continue; MEMORY_BASIC_INFORMATION m, m2; VirtualQuery(q - 76, &m, sizeof m); VirtualQuery(q + 91, &m2, sizeof m2); if (m.State != MEM_COMMIT || m2.State != MEM_COMMIT) continue;
+    std::vector<size_t> edges; MEMORY_BASIC_INFORMATION run; for (char* r = h; r < h + carid::SIZE && VirtualQuery(r, &run, sizeof run); r = (char*)run.BaseAddress + run.RegionSize) if (run.State == MEM_COMMIT) { const size_t from = r - h, to = from + run.RegionSize; edges.push_back(from); edges.push_back(to); for (size_t e = from + 0x20000; e < to; e += 0x20000 - 152) edges.push_back(e); }   // as Finder goes: from the start of each run, 128 KB at a time, 152 bytes twice
+    for (size_t edge : edges) for (int d = -240; d <= 240; d += 12) {
+        char* q = h + (((long long)edge + d) & ~3ll); if (q < h + 76 || q + 92 > h + carid::SIZE) continue; MEMORY_BASIC_INFORMATION m, m2; VirtualQuery(q - 76, &m, sizeof m); VirtualQuery(q + 91, &m2, sizeof m2); if (m.State != MEM_COMMIT || m2.State != MEM_COMMIT) continue;
         char was[168]; memcpy(was, q - 76, 168); put(q, 0x00ABCDEF, A + 1, B, M); carid::Finder f1; Entity e; e.a = A + 1; e.b = B; unsigned id = 7; int n = 0; bool got = false;
         while (!(got = f1.known(e, M, id)) && n < 500) { f1.tick(h); n++; } places++; ticks = std::max(ticks, n); if (!got || id != 0x00ABCDEF) { if (wrong++ < 5) printf("  missed at %zx after %d\n", (size_t)(q - h), n); } memcpy(q - 76, was, 168); }
     check(!wrong && places > 300, "in pieces: found at every edge"); printf("%d places, at most %d frames\n", places, ticks);
