@@ -1,5 +1,7 @@
 # Bumper Stickers
 
+![Bumper Stickers: single stickers on a red Banshee](docs/title.jpg)
+
 A [ViceHook](https://github.com/0x000NULL/vicehook) plugin for GTA VI story mode: put single bumper stickers on your
 car and choose what goes where. Everything it uses is already in the game; the mod adds no pictures.
 
